@@ -259,7 +259,7 @@ input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
 <div id="tip"></div>
 <div id="moverlay"><div id="monthcard"></div></div>
 <div id="overlay"><div id="goalbox"><svg id="goalsvg" viewBox="0 0 600 600"></svg><div id="goalpanel"></div></div></div>
-<input type="file" id="fileJson" accept=".json,application/json,text/plain" hidden>
+<input type="file" id="fileJson" hidden>
 <input type="file" id="fileCsv" accept=".csv,.txt" hidden>
 
 <script>
@@ -338,6 +338,7 @@ function migrate(d){
 function save(){S.savedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){alert('NOT SAVED on this phone. Go to Settings and tap Back up now.');}}
 function dataSig(){const t=JSON.stringify([S.rings,S.items,S.ideas,S.tray,S.seasonNotes,S.seasonRingNotes,S.seasonChecks]);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h;}
 const installed=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const android=/Android/i.test(navigator.userAgent);
 let offlineReady=false;
 
 function seed(){
@@ -464,7 +465,7 @@ function renderHeader(){
   }
   $('#win').textContent=(W.live?`${MON[W.ws.getMonth()]} ${W.ws.getFullYear()} to ${MON[W.we.getMonth()]} ${W.we.getFullYear()}`:`History: ${S.settings.viewYear}`)+(S.savedAt?` · saved ${new Date(S.savedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:'');
   const bk=$('#backup');const due=S.items.length>0&&S.lastExportSig!==dataSig();bk.textContent=(offlineReady?'offline ready':'not ready for offline')+(due?' \u00b7 back up':'');bk.style.color=(due||!offlineReady)?'var(--accent)':'';bk.onclick=()=>{if(due)act('export');};
-  const bn=$('#banner');if(S.items.length===0&&!bannerDismissed){bn.innerHTML=''+(installed()?'Empty wheel. Settings, then Import JSON.':'Tap Share, then Add to Home Screen. Open it from that icon, then import your wheel there.')+'<button class="icon" id="bannerx" title="Dismiss">&times;</button>';bn.classList.add('show');$('#bannerx').onclick=()=>{bannerDismissed=true;bn.classList.remove('show');};}else bn.classList.remove('show');
+  const bn=$('#banner');if(S.items.length===0&&!bannerDismissed){bn.innerHTML=''+(installed()?'Empty wheel. Settings, then Import JSON.':(android?'Empty wheel. Settings, then Import JSON. To install: Chrome menu, Add to Home screen.':'Tap Share, then Add to Home Screen. Open it from that icon, then import your wheel there.'))+'<button class="icon" id="bannerx" title="Dismiss">&times;</button>';bn.classList.add('show');$('#bannerx').onclick=()=>{bannerDismissed=true;bn.classList.remove('show');};}else bn.classList.remove('show');
 }
 
 function layoutRings(rings){
@@ -860,12 +861,12 @@ function viewIdea(id){
 }
 function viewSettings(){
   const years=new Set();S.items.forEach(i=>{const [s,e]=itemRange(i);years.add(s.getFullYear());years.add(e.getFullYear());});
-  let h=backBtn()+'<h3>Settings</h3><div class="dimtext">App version 2</div>';
+  let h=backBtn()+'<h3>Settings</h3><div class="dimtext">App version 3</div>';
   h+=`<label>Top of the wheel</label><select id="s-rot"><option value="jan" ${S.settings.rotation==='jan'?'selected':''}>January</option><option value="month" ${S.settings.rotation==='month'?'selected':''}>Current month</option></select>`;
   h+=`<label>Fade window (days behind today kept on the wheel)</label><input type="number" id="s-fade" value="${S.settings.fadeDays}" min="0" max="180">`;
   h+=`<label>View</label><select id="s-view"><option value="">Live, rolling year</option>${[...years].sort().map(y=>`<option value="${y}" ${S.settings.viewYear===y?'selected':''}>${y} (history)</option>`).join('')}</select>`;
   h+=`<div class="actions"><button class="btn primary" data-act="savesettings">Apply</button></div>`;
-  h+=`<h2>Data</h2><div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">Back up now</button><button class="btn" data-act="import">Import JSON</button><button class="btn" data-act="pasteview">Paste JSON</button><button class="btn" data-act="moodpanel">Mood CSV</button></div>`;
+  h+=`<h2>Data</h2><div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">Back up now</button><button class="btn" data-act="sendcopy">Send a copy</button><button class="btn" data-act="import">Import JSON</button><button class="btn" data-act="pasteview">Paste JSON</button><button class="btn" data-act="moodpanel">Mood CSV</button></div>`;
   h+=`<div class="dimtext" style="margin-top:8px">Everything saves automatically in this browser. Export now and then as a backup; the JSON is the whole wheel.</div>`;
   h+=`<div class="actions"><button class="btn danger" data-act="empty">Empty the wheel</button></div><div class="dimtext" style="margin-top:6px">Empty keeps your rings, ring notes and season notes; everything else goes.</div>`;
   return h;
@@ -998,9 +999,15 @@ function act(a,id,e){
   else if(a==='export'){
     const name='year_wheel_'+fD(today())+'_'+new Date().toTimeString().slice(0,5).replace(':','')+'.json';const text=JSON.stringify(S);const sig=dataSig();
     const done=()=>{S.lastExport=new Date().toISOString();S.lastExportSig=sig;save();renderHeader();};
+    const down=()=>{const u=URL.createObjectURL(new Blob([text],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);done();alert('Backup sent to Downloads: '+name);};
     let f=null;try{f=new File([text],name,{type:'application/json'});}catch(x){}
-    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).then(done).catch(x=>{if(x.name!=='AbortError')alert('Backup did not work: '+x.message);});}
-    else{const u=URL.createObjectURL(new Blob([text],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),4000);done();}
+    if(!android&&f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).then(done).catch(x=>{if(x.name!=='AbortError')down();});}
+    else down();
+  }
+  else if(a==='sendcopy'){
+    const f=new File([JSON.stringify(S)],'year_wheel_'+fD(today())+'.txt',{type:'text/plain'});const sig=dataSig();
+    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).then(()=>{S.lastExport=new Date().toISOString();S.lastExportSig=sig;save();renderHeader();}).catch(x=>{if(x.name!=='AbortError')alert('Could not send it: '+x.message+'. Use Back up now.');});
+    else alert('This browser cannot send files. Use Back up now.');
   }
   else if(a==='pasteview'){panel={mode:'paste',from:panel};renderRight();}
   else if(a==='pastego'){importText($('#paste-json').value);}
