@@ -200,6 +200,9 @@ input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
 #dragprev{pointer-events:none;opacity:.55}
 #wheel.dragging{cursor:crosshair}
 .centre{font-size:13px;fill:var(--dim);text-anchor:middle;letter-spacing:.06em}
+#dragBtn{position:relative;z-index:6}
+#dragBtn.on{background:var(--accent);color:#1e1509;border-color:var(--accent)}
+body.seasons-mode #dragBtn{display:none}
 #wheel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .gseg{cursor:pointer}
 .gseg:hover{filter:brightness(1.2)}
@@ -237,6 +240,7 @@ input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
 @media (max-width:900px){
   input[type=text],input[type=date],input[type=number],select,textarea,#live-title{font-size:16px!important}
   #right{padding-bottom:40px}
+  #dragBtn{order:0;align-self:flex-end;padding:9px 16px;font-size:14px}
 }
 </style>
 </head>
@@ -724,7 +728,7 @@ function viewRings(){
   const tray=S.tray||[];
   h+=tray.length?trayRows(tray,true):'<div class="dimtext">Things you want to do but have not placed yet. Drag one onto the wheel to make it an event, or click it to place it as anything.</div>';
   h+=trayAdd('', '');
-  h+=`<div class="dimtext" style="margin-top:6px">${S.settings.mode==='seasons'?'Click a chip to open an item. Use + Add, or a plan chip, to add something.':'Tap a block or line to open it. Tap a month to zoom in. Hold, then drag to draw a block. Hold and let go to add a deadline. Hold the end of a block, then drag to change its dates.'}</div>`;
+  h+=`<div class="dimtext" style="margin-top:6px">${S.settings.mode==='seasons'?'Click a chip to open an item. Use + Add, or a plan chip, to add something.':'Tap a block or line to open it. Tap a month to zoom in. Turn Drag on, then drag to draw a block, or drag the end of a block to change its dates. Hold a date and let go to add a deadline.'}</div>`;
   return h;
 }
 function viewDone(){
@@ -861,7 +865,7 @@ function viewIdea(id){
 }
 function viewSettings(){
   const years=new Set();S.items.forEach(i=>{const [s,e]=itemRange(i);years.add(s.getFullYear());years.add(e.getFullYear());});
-  let h=backBtn()+'<h3>Settings</h3><div class="dimtext">App version 3</div>';
+  let h=backBtn()+'<h3>Settings</h3><div class="dimtext">App version 4</div>';
   h+=`<label>Top of the wheel</label><select id="s-rot"><option value="jan" ${S.settings.rotation==='jan'?'selected':''}>January</option><option value="month" ${S.settings.rotation==='month'?'selected':''}>Current month</option></select>`;
   h+=`<label>Fade window (days behind today kept on the wheel)</label><input type="number" id="s-fade" value="${S.settings.fadeDays}" min="0" max="180">`;
   h+=`<label>View</label><select id="s-view"><option value="">Live, rolling year</option>${[...years].sort().map(y=>`<option value="${y}" ${S.settings.viewYear===y?'selected':''}>${y} (history)</option>`).join('')}</select>`;
@@ -1197,13 +1201,21 @@ function touchEdge(e){
   const gap=(p,q)=>{const v=Math.abs(norm(p)-norm(q));return Math.min(v,360-v);};
   const under=e.target&&e.target.dataset?e.target.dataset.id:null;let best=null;
   ringItems(r).filter(i=>i.kind==='block'&&levelOf(r,i).id===band.lv.id&&pD(i.end)>=W.ws&&pD(i.start)<=W.we).forEach(i=>{
-    [['start',pD(i.start)],['end',addD(pD(i.end),1)]].forEach(([edge,d])=>{const g=gap(a,ang(d));if(g>6)return;const score=g+(under&&i.id!==under?6:0);if(!best||score<best.score)best={i,edge,score};});
+    [['start',pD(i.start)],['end',addD(pD(i.end),1)]].forEach(([edge,d])=>{const g=gap(a,ang(d));if(g>(under?6:2.5))return;const score=g+(under&&i.id!==under?6:0);if(!best||score<best.score)best={i,edge,score};});
   });
   return best?{i:best.i,edge:best.edge}:null;
 }
 function placeTip(x,y){tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,x-tip.offsetWidth/2))+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-46)+'px';}
 function touchTip(html,x,y){tip.innerHTML=html;tip.style.display='block';placeTip(x,y);}
-let hold=null;
+let hold=null,dragOn=false;
+const dragBtn=document.createElement('button');dragBtn.id='dragBtn';dragBtn.className='pill';
+function showDrag(){dragBtn.textContent=dragOn?'Drag: ON':'Drag: off';dragBtn.classList.toggle('on',dragOn);wheel.style.touchAction=dragOn?'none':'';}
+dragBtn.onclick=()=>{dragOn=!dragOn;showDrag();};showDrag();$('#stage').appendChild(dragBtn);
+function beginDrag(x,y){
+  const [vx,vy]=svgPoint({clientX:x,clientY:y});const dist=Math.hypot(vx-C,vy-C);if(dist<HOLE||dist>R)return false;
+  clearTimeout(hold.timer);hold.on=true;touching=true;fire(hold.el,'mousedown',x,y);
+  touchTip(resize?`<b>${esc(resize.i.title)}</b><span class="dimtext">drag to move the ${resize.edge}</span>`:`<b>${fmtY(dateAtAngle(angleAt(vx,vy)))}</b><span class="dimtext">drag for a block, let go for a deadline</span>`,x,y);return true;
+}
 const fire=(target,type,x,y,extra)=>target.dispatchEvent(new MouseEvent(type,Object.assign({bubbles:true,cancelable:true,clientX:x,clientY:y,button:0},extra||{})));
 function touchStart(e){
   lastTouch=Date.now();tip.style.display='none';
@@ -1212,14 +1224,11 @@ function touchStart(e){
   const p=e.touches[0],el0=e.target;hold={x:p.clientX,y:p.clientY,sx:p.clientX,sy:p.clientY,el:el0,on:false,moved:false};
   // the wheel redraws while an edge is dragged, so listen on the touched piece itself
   el0.addEventListener('touchmove',touchMove,{passive:false});el0.addEventListener('touchend',touchEnd,{passive:false});el0.addEventListener('touchcancel',touchCancel);
-  hold.timer=setTimeout(()=>{
-    if(!hold)return;const [vx,vy]=svgPoint({clientX:hold.x,clientY:hold.y});const dist=Math.hypot(vx-C,vy-C);if(dist<HOLE||dist>R)return;
-    hold.on=true;touching=true;fire(hold.el,'mousedown',hold.x,hold.y);
-    touchTip(resize?`<b>${esc(resize.i.title)}</b><span class="dimtext">drag to move the ${resize.edge}</span>`:`<b>${fmtY(dateAtAngle(angleAt(vx,vy)))}</b><span class="dimtext">drag for a block, let go for a deadline</span>`,hold.x,hold.y);
-  },350);
+  hold.timer=setTimeout(()=>{if(hold&&!hold.on)beginDrag(hold.x,hold.y);},300);
 }
 function touchMove(e){
   if(!hold)return;const p=e.touches[0];lastTouch=Date.now();
+  if(!hold.on&&dragOn){if(e.cancelable)e.preventDefault();if(Math.hypot(p.clientX-hold.sx,p.clientY-hold.sy)<6)return;if(!beginDrag(hold.sx,hold.sy)){endHold(true);return;}}
   if(!hold.on){if(Math.hypot(p.clientX-hold.sx,p.clientY-hold.sy)>10)endHold(true);return;}
   if(e.cancelable)e.preventDefault();
   if(hold.x===p.clientX&&hold.y===p.clientY)return;
