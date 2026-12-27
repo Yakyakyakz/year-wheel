@@ -1,0 +1,1182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Year Wheel</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14110d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Year Wheel">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#14110d; --disc:#1e1915; --wedge:#1f1a15; --wedge2:#221c17; --line:#2e261f; --line2:#3d3329;
+  --panel:#19150f; --card:#221c17; --text:#e6d9c3; --muted:#9a8b76; --dim:#6e614f;
+  --accent:#d9a24a; --danger:#c85f38; --ok:#8fb06e;
+  --font:'Inter',system-ui,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 var(--font)}
+body{display:grid;grid-template-rows:auto auto 1fr;height:100vh;overflow:hidden}
+#banner{display:none;padding:6px 16px;background:#2a231c;border-bottom:1px solid var(--line2);font-size:13px;color:var(--text)}
+#banner.show{display:flex;gap:12px;align-items:center}
+#banner .icon{margin-left:auto}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pills,.tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pill{padding:5px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);cursor:pointer;background:transparent;font:inherit;font-size:13px}
+.pill.on{background:#3a2f24;color:var(--text);border-color:#3a2f24}
+.tab{padding:5px 10px;border-radius:6px;border:none;background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-size:13px;display:flex;gap:7px;align-items:center}
+.tab.on{background:#2a231c;color:var(--text)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.spacer{flex:1}
+.btn{padding:5px 10px;border-radius:6px;border:1px solid var(--line2);background:transparent;color:var(--text);cursor:pointer;font:inherit;font-size:13px}
+.btn:hover{background:#2a231c}
+.btn.primary{background:var(--accent);color:#1e1509;border-color:var(--accent)}
+.btn.primary:hover{background:#e4b05c}
+.btn.danger{color:var(--danger);border-color:#4a2a1f}
+.btn.sm{padding:3px 8px;font-size:12px}
+.win{font-size:12px;color:var(--dim)}
+main{display:grid;grid-template-columns:260px minmax(0,1fr) 340px;min-height:0;overflow:hidden}
+header{overflow:hidden}
+#stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;min-width:0}
+#wheel{width:min(100%,calc(100vh - 140px));height:auto;aspect-ratio:1;display:block}
+#branches{min-height:30px;justify-content:center;flex-wrap:wrap;row-gap:6px}
+#moodchart{display:none;width:min(100%,900px)}
+body.mood-mode #moodchart{display:block}
+body.mood-mode #wheel{width:min(100%,calc(100vh - 360px))}
+#moodchart svg{width:100%;height:auto;display:block}
+.chartrow{display:flex;gap:12px;align-items:flex-start;margin-top:8px}
+.chartmain{flex:1;min-width:0}
+.chartside{width:150px;flex:none}
+.chartside .pill{text-align:left}
+.grp{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:8px 0 4px;flex-basis:100%}
+#submenu .pill{font-size:12px;padding:3px 9px;margin:0 4px 4px 0}
+#submenu .grp:first-of-type{margin-top:0}
+body.mood-mode #stage{justify-content:flex-start;overflow:auto}
+.trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:10px 0 16px}
+.trend{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.trend .th{display:flex;align-items:baseline;gap:8px;font-size:12px;margin-bottom:4px}
+.trend .th b{font-weight:500;color:var(--text)}
+.trend .th .delta{margin-left:auto;font-size:12px}
+.trend svg text{font-size:9px}
+#moodchart .axis{stroke:var(--line2);stroke-width:1}
+#moodchart .gridl{stroke:var(--line);stroke-width:.6}
+#moodchart text{fill:var(--muted);font-size:11px}
+#moodchart .yl{font-size:12px;font-weight:500}
+#seasons{display:none;width:100%;height:100%;overflow:auto;padding:12px 28px;max-width:960px}
+body.seasons-mode #wheel,body.seasons-mode #branches{display:none}
+body.seasons-mode #seasons{display:block}
+.scard{border:1px solid var(--line);border-radius:12px;margin-bottom:14px;background:var(--panel)}
+.scard>.shead{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer}
+.scard>.shead h3{margin:0;font-size:18px}
+.scard>.shead .meta{margin-left:auto;color:var(--dim);font-size:12px}
+.scard>.shead .chev{color:var(--dim);font-size:12px;width:14px}
+.scard.closed>.sbody{display:none}
+.sbody{padding:0 16px 14px}
+.sbody .seasonnotes{min-height:72px;color:var(--text);font-size:13px}
+.sring{display:grid;grid-template-columns:26px 1fr;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.sring .rhead{display:flex;align-items:center;gap:8px}
+.sring .rhead .nm{font-weight:500}
+.sring .rhead .cnt{color:var(--dim);font-size:12px;margin-left:auto}
+.sring textarea{grid-column:2;width:100%;min-height:64px;background:transparent;border:1px solid transparent;border-radius:6px;padding:4px 6px;color:var(--muted);font:12.5px/1.5 var(--font);resize:vertical}
+.sring textarea:hover{border-color:var(--line)}
+.sring textarea:focus{border-color:var(--line2);color:var(--text);outline:none;background:var(--card)}
+.sring .planned{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--text);cursor:pointer}
+.chip:hover{background:#2a231c}
+.chip.add{border-style:dashed;color:var(--muted)}
+aside{padding:16px;overflow:auto;background:var(--panel)}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+aside h2{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin:14px 0 8px}
+aside h2:first-child{margin-top:0}
+aside h3{font-size:16px;font-weight:500;margin:0 0 4px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;font-size:13px}
+.row.clickable{cursor:pointer}
+.row.clickable:hover{background:#221c17}
+.row .name{color:var(--text)}
+.row .meta{margin-left:auto;color:var(--dim);font-size:12px;white-space:nowrap}
+.row.ghost{border-style:dashed;color:var(--dim);cursor:pointer;justify-content:center}
+.row.ghost:hover{color:var(--text)}
+#submenu{position:absolute;left:12px;top:12px;width:220px;background:rgba(25,21,15,.96);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;display:none;z-index:5;max-height:calc(100% - 24px);overflow:auto}
+body.ring-mode #submenu{display:block}
+#submenu h2{margin-top:0}
+#submenu .row{padding:4px 6px;margin-bottom:4px}
+#submenu input[type=range]{width:100%;accent-color:var(--accent)}
+.subpanel{margin-bottom:14px}
+.row.sub.sel{border-color:var(--accent);background:#221c17}
+.row.sub.hid{opacity:.5}
+.subedit{padding:8px;border:1px solid var(--line);border-radius:6px;margin-top:4px}
+.row[data-ring]{cursor:grab}
+.row.dropbefore{border-top:2px solid var(--accent)}
+.row.tray{cursor:grab;border-style:dashed}
+.row.tray:active{cursor:grabbing}
+.trayadd{display:flex;gap:6px;margin:6px 0 10px}
+.trayadd input[type=text]{flex:1}
+.trayadd select{width:auto}
+.dropline{stroke:#efe3d0;stroke-width:1.4;stroke-dasharray:4 3;pointer-events:none}
+.icon{background:none;border:none;color:var(--dim);cursor:pointer;padding:0 3px;font:inherit;font-size:13px}
+.icon:hover{color:var(--text)}
+.muted{color:var(--muted)}
+.dimtext{color:var(--dim);font-size:12px}
+.notes{white-space:pre-wrap;color:var(--text);font-size:13px;line-height:1.55;background:var(--card);padding:10px 12px;border-radius:6px;margin:8px 0}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 3px}
+input[type=text],input[type=date],input[type=number],select,textarea{width:100%;background:var(--card);border:1px solid var(--line2);color:var(--text);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px}
+textarea{min-height:110px;resize:vertical}
+input[type=checkbox]{accent-color:var(--accent)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.sw{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.sw.on{border-color:var(--text)}
+input[type=color]{width:24px;height:24px;border:1px solid var(--line2);border-radius:50%;background:none;padding:0;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.kinds .btn{padding:10px;text-align:left}
+.kinds .btn small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+.flag{border-left:3px solid var(--accent);padding:6px 10px;margin:6px 0;font-size:13px;background:var(--card);border-radius:0 6px 6px 0}
+.flag.ok{border-left-color:var(--ok)}
+.season{margin-bottom:12px}
+.season .row{padding:5px 8px}
+.seasonnotes{width:100%;min-height:96px;margin:0 0 8px;background:transparent;border:1px solid transparent;border-radius:6px;padding:4px 6px;color:var(--muted);font:12px/1.5 var(--font);resize:vertical}
+.seasonnotes:hover{border-color:var(--line)}
+.seasonnotes:focus{border-color:var(--line2);color:var(--text);outline:none;background:var(--card)}
+.done-item{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.done-item .dimtext{display:block}
+#tip{position:fixed;pointer-events:none;background:#2a231c;border:1px solid var(--line2);color:var(--text);padding:6px 9px;border-radius:6px;font-size:12px;display:none;z-index:20;max-width:260px}
+#tip .dimtext{display:block}
+#overlay,#moverlay{position:fixed;inset:0;background:rgba(10,8,6,.86);display:none;align-items:center;justify-content:center;z-index:30}
+#overlay.show,#moverlay.show{display:flex}
+#monthcard{width:min(820px,94vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:18px 24px 22px}
+#monthcard .mhead{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+#monthcard .mhead h3{margin:0;font-size:24px;font-weight:500}
+#monthcard .mhead .nav{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:6px;width:30px;height:30px;cursor:pointer;font:inherit;font-size:16px}
+#monthcard .mhead .nav:hover{color:var(--text);background:#2a231c}
+#monthcard .mring{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;padding:12px 0;border-top:1px solid var(--line)}
+#monthcard .mring .rname{display:flex;align-items:flex-start;gap:8px;font-weight:500;padding-top:3px}
+#monthcard .mrow{display:flex;align-items:baseline;gap:10px;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+#monthcard .mrow:hover{background:#2a231c}
+#monthcard .mrow .when{color:var(--dim);font-size:12px;min-width:150px}
+#monthcard .mrow .kind{color:var(--dim);font-size:11px;margin-left:auto;white-space:nowrap}
+#monthcard .mrow.past{opacity:.45}
+#monthcard .mrow .note{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+#monthcard .weeks{display:flex;gap:5px;margin-left:4px}
+#monthcard .wk{width:16px;height:16px;border-radius:50%;border:1px solid var(--line2);cursor:pointer;display:inline-block}
+#monthcard .wk.on{border-color:transparent}
+#monthcard .wk:hover{filter:brightness(1.25)}
+#monthcard .empty{color:var(--dim);font-size:12px;padding:4px 8px}
+#monthcard .mfoot{display:flex;gap:8px;margin-top:12px;align-items:center}
+#goalbox{display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:center;max-width:980px;width:92vw}
+#goalsvg{width:min(60vh,100%);height:auto;aspect-ratio:1;margin:auto;display:block}
+.stat{font-size:34px;font-weight:500;line-height:1.1}
+/* svg */
+.wedge{fill:var(--wedge);cursor:pointer}
+.wedge.alt{fill:var(--wedge2)}
+.wedge:hover{fill:#2a231c}
+.div{stroke:var(--line);stroke-width:.7}
+.mlabel{font-size:12.5px;fill:var(--muted);font-weight:500}
+.mlabel,.ylabel,.centre,.div{pointer-events:none}
+.ylabel{font-size:9.5px;fill:var(--dim)}
+.piece{cursor:pointer}
+.piece:hover{filter:brightness(1.18)}
+.past{opacity:.28}
+.arclabel{font-size:11.5px;font-weight:500;pointer-events:none;letter-spacing:.02em}
+.halo{paint-order:stroke;stroke:var(--disc);stroke-width:3px;stroke-linejoin:round}
+.evline{stroke:#efe3d0;stroke-width:1.1;opacity:.85;pointer-events:none}
+.evhit{stroke:transparent;stroke-width:9;cursor:pointer}
+.evdot{fill:#efe3d0}
+.evlabel{font-size:11.5px;fill:var(--text);cursor:pointer}
+.evlabel:hover{fill:#fff}
+.callout{font-size:10.5px;fill:var(--muted);font-style:italic;cursor:pointer}
+.callout:hover{fill:var(--text)}
+.calloutline{stroke:var(--muted);stroke-width:.7;opacity:.55;pointer-events:none}
+.tick{stroke:#efe3d0;stroke-width:1.4;cursor:pointer}
+.todayline{stroke:#f3e9d6;stroke-width:1.4;stroke-dasharray:3 4;pointer-events:none}
+#dragprev{pointer-events:none;opacity:.55}
+#wheel.dragging{cursor:crosshair}
+.centre{font-size:13px;fill:var(--dim);text-anchor:middle;letter-spacing:.06em}
+.gseg{cursor:pointer}
+.gseg:hover{filter:brightness(1.2)}
+.gw{font-size:11px;fill:var(--muted);text-anchor:middle;pointer-events:none}
+
+/* phone and narrow windows: one column, wheel first; must stay last in the stylesheet */
+@media (max-width:900px){
+  html,body{height:auto}
+  body{display:block;overflow-x:hidden;overflow-y:auto}
+  header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);gap:8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{white-space:nowrap}
+  main{display:flex;flex-direction:column;overflow:visible}
+  #stage{order:1;padding:8px 12px;overflow:visible!important;justify-content:flex-start}
+  #right{order:2;border-left:none;border-top:1px solid var(--line)}
+  #left{order:3;border-right:none;border-top:1px solid var(--line)}
+  aside{overflow:visible}
+  #wheel,body.mood-mode #wheel{order:1;width:100%;max-width:560px}
+  #branches{order:2}
+  #branches:empty{min-height:0;display:none}
+  #submenu{order:3;position:static;width:100%;max-height:none;margin-top:8px}
+  #moodchart{order:4;width:100%}
+  #seasons{order:5;height:auto;padding:8px 0}
+  .chartrow{flex-direction:column}
+  .chartside{width:auto}
+  .chartside .pills{flex-direction:row!important;flex-wrap:wrap}
+  .trends{grid-template-columns:1fr}
+  #goalbox{grid-template-columns:1fr}
+  #monthcard{padding:14px 16px}
+  #monthcard .mring{grid-template-columns:1fr}
+  #monthcard .mrow{flex-wrap:wrap}
+  #monthcard .mrow .when{min-width:0}
+}
+@media (max-width:900px){
+  input[type=text],input[type=date],input[type=number],select,textarea,#live-title{font-size:16px!important}
+  #right{padding-bottom:40px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="tabs" id="tabs"></div>
+  <span class="spacer"></span>
+  <span class="win" id="win"></span>
+  <span class="win" id="backup" title="Export a JSON backup" style="cursor:pointer"></span>
+  <button class="btn sm primary" id="btnAdd">+ Add</button>
+  <button class="btn sm" id="btnHorizon">Horizon</button>
+  <button class="btn sm" id="btnSettings">Settings</button>
+</header>
+<div id="banner"></div>
+<main>
+  <aside id="left"></aside>
+  <div id="stage"><div id="submenu"></div><svg id="wheel" viewBox="0 0 1000 1000"></svg><div class="pills" id="branches"></div><div id="moodchart"></div><div id="seasons"></div></div>
+  <aside id="right"></aside>
+</main>
+<div id="tip"></div>
+<div id="moverlay"><div id="monthcard"></div></div>
+<div id="overlay"><div id="goalbox"><svg id="goalsvg" viewBox="0 0 600 600"></svg><div id="goalpanel"></div></div></div>
+<input type="file" id="fileJson" accept=".json,application/json,text/plain" hidden>
+<input type="file" id="fileCsv" accept=".csv,.txt" hidden>
+
+<script>
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const DAY=864e5;
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+const fD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const addM=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,Math.min(d.getDate(),28));
+const diffD=(a,b)=>Math.round((b-a)/DAY);
+const doy=d=>diffD(new Date(d.getFullYear(),0,1),d);
+const diy=y=>((y%4===0&&y%100!==0)||y%400===0)?366:365;
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate());};
+const fmt=d=>MON[d.getMonth()]+' '+d.getDate();
+const fmtY=d=>fmt(d)+' '+d.getFullYear();
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function el(n,a,p){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function txt(e,s){e.textContent=s;return e;}
+
+const HUES=['#d9a24a','#c85f38','#8fb06e','#6f97a8','#b07aa6','#7f8f4e','#a65a4a','#c9b07e','#e0c15a','#5f8a7a','#9b6b3f','#c48aa0','#8a7fb5','#b5b36a','#d98a5e','#4f7f9a'];
+const MOODRAMP=['#9b2f2f','#c0563a','#c99a3e','#8fae4e','#3f9a5a'];
+function hexRgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16));}
+function rgbHex(r,g,b){return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');}
+function mix(a,b,t){const A=hexRgb(a),B=hexRgb(b);return rgbHex(...A.map((v,i)=>v+(B[i]-v)*t));}
+function shade(hex,i){return [hex,mix(hex,'#1e1915',.32),mix(hex,'#f3e9d6',.28),mix(hex,'#1e1915',.56),mix(hex,'#f3e9d6',.5),mix(hex,'#c9b07e',.5)][i||0]||hex;}
+function lum(hex){const [r,g,b]=hexRgb(hex).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);});return .2126*r+.7152*g+.0722*b;}
+function inkFor(hex){return lum(hex)>.22?'#1e1509':'#f3e9d6';}
+function rampDelta(d){const mid='#3a3330';if(!d)return mid;return d<0?mix(mid,'#9b2f2f',Math.min(1,-d*2.5)):mix(mid,'#3f9a5a',Math.min(1,d*2.5));}
+function ramp(t){t=Math.max(0,Math.min(1,t));const n=MOODRAMP.length-1;const i=Math.min(n-1,Math.floor(t*n));return mix(MOODRAMP[i],MOODRAMP[i+1],t*n-i);}
+
+const SEASON_NOTES_DEFAULT={};
+const SEASON_RING_DEFAULT={};
+/* ---------- geometry ---------- */
+const C=500,R=400,HOLE=100,RING_IN=108,MOOD_IN=330,MOOD_OUT=362;
+function moodShown(){const m=drawnRings().find(r=>r.type==='mood');return !!m&&(S.mood||[]).length>0&&(S.moodMetrics||[]).length>0;}
+function ringOut(){return moodShown()&&drawnRings().some(r=>r.type!=='mood')?MOOD_IN-6:366;}
+let ROT=0;
+function pol(r,a){a=(a-90)*Math.PI/180;return [C+r*Math.cos(a),C+r*Math.sin(a)];}
+function ringPath(r0,r1,a0,a1){const [x0,y0]=pol(r1,a0),[x1,y1]=pol(r1,a1),[x2,y2]=pol(r0,a1),[x3,y3]=pol(r0,a0);const L=(a1-a0)>180?1:0;return `M${x0},${y0}A${r1},${r1},0,${L},1,${x1},${y1}L${x2},${y2}A${r0},${r0},0,${L},0,${x3},${y3}Z`;}
+function arcPath(r,a0,a1,rev){const L=(a1-a0)>180?1:0;if(rev){const [x0,y0]=pol(r,a1),[x1,y1]=pol(r,a0);return `M${x0},${y0}A${r},${r},0,${L},0,${x1},${y1}`;}const [x0,y0]=pol(r,a0),[x1,y1]=pol(r,a1);return `M${x0},${y0}A${r},${r},0,${L},1,${x1},${y1}`;}
+function ang0(d){return (doy(d)/diy(d.getFullYear()))*360;}
+function ang(d){return ang0(d)+ROT;}
+const norm=a=>((a%360)+360)%360;
+
+/* ---------- state ---------- */
+const KEY='yearwheel.v1';
+let S=load()||emptyData(migrate(seed()));
+let W={};               // current time window
+let panel={mode:'rings'};
+let bannerDismissed=false;
+let goalOpen=null;
+
+function load(){try{const s=localStorage.getItem(KEY);return s?migrate(JSON.parse(s)):null;}catch(e){return null;}}
+function fillRingSeasonDefaults(d,r){d.seasonRingNotes=d.seasonRingNotes||{};Object.keys(SEASON_RING_DEFAULT).forEach(sn=>{const o=d.seasonRingNotes[sn]=d.seasonRingNotes[sn]||{};if(o[r.id]===undefined&&SEASON_RING_DEFAULT[sn][r.name])o[r.id]=SEASON_RING_DEFAULT[sn][r.name];});}
+function emptyData(d){d.items=[];d.ideas=[];d.tray=[];d.mood=[];d.moodMetrics=[];d.moodSample=false;d.seasonChecks={};(d.rings||[]).forEach(r=>{r.branches=[];r.activeBranch=null;});d.settings.mode='all';d.settings.ringId=null;d.settings.viewYear=null;return d;}
+function migrate(d){
+  d.settings=Object.assign({rotation:'jan',fadeDays:42,viewYear:null,mode:'all',ringId:null},d.settings||{});
+  d.rings=d.rings||[];d.items=d.items||[];
+  if(d.plans){const keep=d.settings.activePlan;d.rings=d.rings.filter(r=>r.planId===keep||r.planId==null);const ids=new Set(d.rings.map(r=>r.id));d.items=d.items.filter(i=>ids.has(i.ringId));d.rings.forEach(r=>{delete r.planId;});delete d.plans;}
+  if(d.settings.activePlan!==undefined)delete d.settings.activePlan;
+  if(d.settings.mode==='seasons'){d.settings.mode='all';d.settings.ringId=null;}
+  d.settings.ringIds=(d.settings.ringIds||[]).filter(id=>d.rings.some(r=>r.id===id));if(d.settings.mode==='multi'&&d.settings.ringIds.length<2){d.settings.mode=d.settings.ringIds.length?'ring':'all';d.settings.ringId=d.settings.ringIds[0]||null;}
+  d.rings.forEach(r=>{r.branches=r.branches||[];r.levels=r.levels||[];if(r.activeBranch===undefined)r.activeBranch=null;});
+  d.items.forEach(i=>{if(i.branchId===undefined)i.branchId=null;delete i._lane;delete i.complete;delete i.fromIdea;});
+  d.seasonChecks=d.seasonChecks||{};d.ideas=d.ideas||[];d.ideas.forEach(i=>{delete i.itemId;});d.tray=d.tray||[];
+  d.mood=(d.mood||[]).map(r=>r.v?r:{date:r.date,v:{mood:+r.score}});if(!d.moodMetrics||!d.moodMetrics.length)d.moodMetrics=d.mood.length?[{key:'mood',label:'Mood',good:'high'}]:[];
+  d.seasonNotes=d.seasonNotes||Object.assign({},SEASON_NOTES_DEFAULT);
+  d.rings.forEach(r=>fillRingSeasonDefaults(d,r));
+  if(!d.cleared&&(d.items||[]).some(i=>(i.notes||'').startsWith('Sample block.'))){emptyData(d);}
+  d.cleared=true;d.version=2;return d;
+}
+function save(){S.savedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){alert('NOT SAVED on this phone. Go to Settings and tap Back up now.');}}
+function dataSig(){const t=JSON.stringify([S.rings,S.items,S.ideas,S.tray,S.seasonNotes,S.seasonRingNotes,S.seasonChecks]);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h;}
+const installed=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+let offlineReady=false;
+
+function seed(){
+  const ring=(name,hue,order,extra)=>Object.assign({id:uid(),name,hue,order,branches:[],activeBranch:null,levels:[]},extra||{});
+  return {version:2,settings:{rotation:'jan',fadeDays:42,viewYear:null,mode:'all',ringId:null},
+    rings:[ring('Outdoor',HUES[0],0),ring('Training',HUES[1],1),ring('Work',HUES[2],2),ring('Mood',HUES[7],3,{type:'mood'})],
+    items:[],mood:[],moodMetrics:[],seasonChecks:{},seasonNotes:{},seasonRingNotes:{},ideas:[],tray:[]};
+}
+
+/* ---------- time window ---------- */
+function computeWindow(){
+  const t=today();
+  if(S.settings.viewYear){const y=S.settings.viewYear;W={ws:new Date(y,0,1),we:new Date(y,11,31),live:false,t};}
+  else{const ws=addD(t,-S.settings.fadeDays);W={ws,we:addD(ws,364),live:true,t};}
+  ROT=0;
+  if(S.settings.rotation==='month'&&W.live)ROT=-ang0(new Date(t.getFullYear(),t.getMonth(),1));
+}
+function slotYear(m){let y=W.ws.getFullYear();if(new Date(y,m,15)<W.ws)y++;return y;}
+function inWin(d){return d>=W.ws&&d<=W.we;}
+// split a date range into drawable arcs: clipped to window, split at today and at Jan 1
+function pieces(startS,endS){
+  let s=pD(startS),e=pD(endS);if(e<s)e=s;
+  if(s<W.ws)s=W.ws;if(e>W.we)e=W.we;if(s>e)return [];
+  const out=[];let cur=s;
+  while(cur<=e){
+    const yEnd=new Date(cur.getFullYear(),11,31);const pe=yEnd<e?yEnd:e;
+    if(W.live&&cur<W.t&&pe>=W.t){out.push({s:cur,e:addD(W.t,-1),past:true});out.push({s:W.t,e:pe,past:false});}
+    else out.push({s:cur,e:pe,past:W.live&&pe<W.t});
+    cur=addD(pe,1);
+  }
+  return out.map(p=>{let a0=ang(p.s),a1=ang(addD(p.e,1));if(a1<=a0)a1+=360;return Object.assign(p,{a0,a1});});
+}
+
+/* ---------- data access ---------- */
+const byId=id=>S.items.find(i=>i.id===id);
+const ringById=id=>S.rings.find(r=>r.id===id);
+const allRings=()=>[...S.rings].sort((a,b)=>a.order-b.order);
+const focusRings=()=>allRings().filter(r=>r.type!=='mood');
+function defaultRing(){const cur=S.settings.mode==='ring'?ringById(S.settings.ringId):S.settings.mode==='multi'?ringById((S.settings.ringIds||[])[0]):null;if(cur&&cur.type!=='mood')return cur;return focusRings().find(r=>r.visible!==false)||focusRings()[0]||null;}
+const onBranch=(i,r)=>(i.branchId||null)===(r.activeBranch||null);
+const ringItems=r=>S.items.filter(i=>i.ringId===r.id&&onBranch(i,r));
+const branchOf=r=>(r.branches||[]).find(b=>b.id===r.activeBranch)||null;
+const levelsOf=r=>(r.levels&&r.levels.length)?r.levels:[{id:null,name:'',hue:r.hue}];
+function levelOf(r,i){const L=levelsOf(r);return L.find(l=>l.id===(i.levelId||null))||L[0];}
+function toned(hex,t){t=+t||0;if(!t)return hex;return t>0?mix(hex,'#f3e9d6',Math.min(.6,t*.12)):mix(hex,'#1e1915',Math.min(.6,-t*.12));}
+function itemHue(r,i){const l=levelOf(r,i);return toned(l.hue||r.hue,l.tone||0);}
+function itemFill(r,i){return i.color||shade(itemHue(r,i),i.shade);}
+function activeLevel(r){const L=levelsOf(r);return L.find(l=>l.id===r.activeLevel)||L.find(l=>!l.hidden)||L[0];}
+function colDist(a,b){const A=hexRgb(a),B=hexRgb(b);return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]);}
+function nextHue(r){const used=[r.hue,...(r.levels||[]).map(l=>l.hue)];let best=HUES[0],bd=-1;HUES.forEach(c=>{const d=Math.min(...used.map(u=>colDist(c,u)));if(d>bd){bd=d;best=c;}});const far=HUES.filter(c=>Math.min(...used.map(u=>colDist(c,u)))>60);return far.length?far[Math.floor(Math.random()*far.length)]:best;}
+function levelBands(r,geo){const L=levelsOf(r).filter(l=>!l.hidden);if(!L.length)return [];const nL=L.length;const gap=nL>1?3:0;const th=(geo.r1-geo.r0-gap*(nL-1))/nL;return L.map((lv,li)=>{const L1=geo.r1-li*(th+gap);return {lv,r0:L1-th,r1:L1};});}
+function levelAt(r,dist){const lay=layoutRings(drawnRings())[r.id];if(!lay)return null;const b=levelBands(r,lay).find(x=>dist>=x.r0-2&&dist<=x.r1+2)||levelBands(r,lay)[0];return b;}
+function drawnRings(){const all=allRings();if(S.settings.mode==='ring'){const r=all.find(x=>x.id===S.settings.ringId);return r?[r]:all;}if(S.settings.mode==='multi'){const sel=all.filter(r=>(S.settings.ringIds||[]).includes(r.id));if(sel.length)return sel;}return all.filter(r=>r.visible!==false);}
+function viewSet(){return S.settings.mode==='ring'?[S.settings.ringId]:S.settings.mode==='multi'?[...(S.settings.ringIds||[])]:[];}
+function setView(ids){ids=ids.filter(Boolean);if(ids.length===0){S.settings.mode='all';S.settings.ringId=null;S.settings.ringIds=[];}else if(ids.length===1){S.settings.mode='ring';S.settings.ringId=ids[0];S.settings.ringIds=ids;}else{S.settings.mode='multi';S.settings.ringId=null;S.settings.ringIds=ids;}save();render();}
+function itemRange(i){return i.kind==='event'||i.kind==='checkin'?[pD(i.date),pD(i.date)]:[pD(i.start),pD(i.end)];}
+function goalWeeks(g){const s=pD(g.start),e=pD(g.end);return Math.max(1,Math.ceil((diffD(s,e)+1)/7));}
+function goalDone(g){return (g.done||[]).length;}
+function weekDates(g,w){const s=pD(g.start),e=pD(g.end);const ws=addD(s,7*w);const we=w===goalWeeks(g)-1?e:addD(ws,6);return [ws,we>e?e:we];}
+function currentWeek(g){const s=pD(g.start),e=pD(g.end),t=W.t;if(t<s||t>e)return -1;return Math.floor(diffD(s,t)/7);}
+
+/* ---------- render ---------- */
+function trendCards(model){
+  const data=S.mood;if(!data.length)return '';const first=pD(data[0].date),last=W.t;const total=diffD(first,last);if(total<30)return '';
+  const series=[{key:'__index',label:'Index',scale:'100 = best'},...model.M.map(m=>({key:m.key,label:m.label,scale:m.good==='low'?'100 = none, higher is better':'100 = best'}))];
+  const Wd=300,Hd=110,L=26,Rr=8,T=8,B=18;const X=i=>L+(i/total)*(Wd-L-Rr),Y=v=>T+(1-v/100)*(Hd-T-B);
+  let out='<div class="trends">';
+  series.forEach(sr=>{
+    const val=d=>sr.key==='__index'?model.index(d):(()=>{const g=model.good(model.M.find(m=>m.key===sr.key),d);return g===null?null:g*100;})();
+    const raw=[];for(let i=0;i<=total;i++)raw.push(val(addD(first,i)));
+    const pts=[];raw.forEach((v,i)=>{const win=raw.slice(Math.max(0,i-27),i+1).filter(x=>x!==null);pts.push(win.length>=7?win.reduce((a,b)=>a+b,0)/win.length:null);});
+    const xs=[],ys=[];pts.forEach((v,i)=>{if(v!==null){xs.push(i);ys.push(v);}});
+    if(xs.length<14){out+=`<div class="trend"><div class="th"><b>${esc(sr.label)}</b><span class="dimtext">not enough data</span></div></div>`;return;}
+    const n=xs.length,mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n;let num=0,den=0;xs.forEach((x,i)=>{num+=(x-mx)*(ys[i]-my);den+=(x-mx)*(x-mx);});const slope=den?num/den:0,icpt=my-slope*mx;
+    let d='',pen=false;pts.forEach((v,i)=>{if(v===null){pen=false;return;}d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true;});
+    const x0=xs[0],x1=xs[n-1];const tl=`M${X(x0).toFixed(1)},${Y(Math.max(0,Math.min(100,icpt+slope*x0))).toFixed(1)}L${X(x1).toFixed(1)},${Y(Math.max(0,Math.min(100,icpt+slope*x1))).toFixed(1)}`;
+    const latest=ys[n-1];const back=pts.slice(0,Math.max(1,total-364)).filter(v=>v!==null);const prev=back.length?back[back.length-1]:null;const delta=prev===null?null:Math.round(latest-prev);
+    const perYear=Math.round(slope*365);
+    let ticks='';for(let y=first.getFullYear();y<=last.getFullYear();y++){const d0=new Date(y,0,1);if(d0<first||d0>last)continue;const i=diffD(first,d0);ticks+=`<line x1="${X(i)}" y1="${T}" x2="${X(i)}" y2="${Hd-B}" stroke="var(--line2)" stroke-width=".6"/><text x="${X(i)+3}" y="${Hd-6}" fill="var(--dim)">${y}</text>`;}
+    const col=sr.key==='__index'?'#efe3d0':ramp(.85);
+    out+=`<div class="trend"><div class="th"><b>${esc(sr.label)}</b><span class="dimtext">${esc(sr.scale)}</span><span class="delta" style="color:${delta===null?'var(--dim)':delta>=0?'#8fb06e':'#c85f38'}">${delta===null?'':(delta>=0?'+':'')+delta+' vs a year ago'}</span></div><div class="dimtext" style="font-size:11px;margin:-2px 0 4px">now ${Math.round(latest)}</div><svg viewBox="0 0 ${Wd} ${Hd}">${[25,50,75].map(v=>`<line x1="${L}" y1="${Y(v)}" x2="${Wd-Rr}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".5"/>`).join('')}${ticks}<text x="${L-4}" y="${Y(100)+3}" text-anchor="end" fill="var(--dim)">100</text><text x="${L-4}" y="${Y(0)+3}" text-anchor="end" fill="var(--dim)">0</text><path d="${tl}" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 3"/><path d="${d}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linejoin="round"/><text x="${Wd-Rr}" y="${T+8}" text-anchor="end" fill="${perYear>=0?'#8fb06e':'#c85f38'}">${perYear>=0?'improving':'declining'} ${perYear>=0?'+':''}${perYear}/yr over the whole span</text></svg></div>`;
+  });
+  return out+'</div>';
+}
+function renderMoodChart(){
+  const box=$('#moodchart');const rings=drawnRings();const alone=rings.length===1&&rings[0].type==='mood'&&(S.mood||[]).length&&(S.moodMetrics||[]).length;
+  document.body.classList.toggle('mood-mode',!!alone);if(!alone){box.innerHTML='';return;}
+  const model=moodModel();const years=moodYears().shown;
+  const allKeys=model.M.map(m=>m.key);let sel=(S.settings.chartMetrics||[]).filter(k=>allKeys.includes(k));const isIndex=!sel.length||sel.length===allKeys.length;const keys=isIndex?null:sel;
+  const chip=(label,on,key)=>`<button class="pill ${on?'on':''}" data-chart="${key}">${esc(label)}</button>`;
+  let chips=`<div class="grp">Plot</div><div class="pills" style="flex-direction:column;align-items:stretch">${chip('Index',isIndex,'__all')}${model.M.map(m=>chip(m.label,!isIndex&&sel.includes(m.key),m.key)).join('')}</div>`;
+  const Wd=900,Hd=230,L=40,Rr=16,T=14,B=28;const X=doy=>L+(doy/365)*(Wd-L-Rr),Y=v=>T+(1-v/100)*(Hd-T-B);
+  const YC=['#c9b07e','#d9a24a','#8fb06e','#6f97a8','#b07aa6','#c85f38'];
+  let h=`<svg viewBox="0 0 ${Wd} ${Hd}">`;
+  [0,25,50,75,100].forEach(v=>{h+=`<line class="gridl" x1="${L}" y1="${Y(v)}" x2="${Wd-Rr}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;});
+  const cum=[0,31,59,90,120,151,181,212,243,273,304,334];cum.forEach((c,i)=>{h+=`<text x="${X(c+15)}" y="${Hd-10}" text-anchor="middle">${MON[i]}</text>`;});
+  h+=`<line class="axis" x1="${L}" y1="${Y(0)}" x2="${Wd-Rr}" y2="${Y(0)}"/>`;
+  years.forEach((y,k)=>{const raw=[];for(let d=new Date(y,0,1);d.getFullYear()===y&&d<=W.t;d=addD(d,1))raw.push({doy:doy(d),v:model.index(d,keys)});
+    const pts=[];raw.forEach((p,i)=>{const win=raw.slice(Math.max(0,i-13),i+1).map(q=>q.v).filter(v=>v!==null);if(win.length>=4)pts.push([X(p.doy),Y(win.reduce((a,b)=>a+b,0)/win.length)]);else pts.push(null);});
+    let dstr='',pen=false;pts.forEach(pt=>{if(!pt){pen=false;return;}dstr+=(pen?'L':'M')+pt[0].toFixed(1)+','+pt[1].toFixed(1);pen=true;});
+    const ci=moodYears().all.indexOf(y);
+    h+=`<path d="${dstr}" fill="none" stroke="${YC[ci%YC.length]}" stroke-width="${y===W.t.getFullYear()?2.2:1.4}" stroke-linejoin="round"/>`;
+    h+=`<rect x="${Wd-Rr-70-k*58}" y="${T}" width="10" height="3" fill="${YC[ci%YC.length]}"/><text class="yl" x="${Wd-Rr-56-k*58}" y="${T+5}">${y}</text>`;});
+  h+=`<text x="${L}" y="${T-2}" style="font-size:11px">${isIndex?'Index':model.M.filter(m=>sel.includes(m.key)).map(m=>m.label).join(' + ')}, 14-day average</text></svg>`;box.innerHTML=`<div class="chartrow"><div class="chartmain">${h}</div><div class="chartside">${chips}</div></div>`+trendCards(model);
+  box.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>{const k=b.dataset.chart;let cur=isIndex?[]:[...sel];if(k==='__all')cur=[];else if(cur.includes(k))cur=cur.filter(x=>x!==k);else cur.push(k);S.settings.chartMetrics=cur;save();renderMoodChart();});
+}
+function render(){window.scrollTo(0,0);document.documentElement.scrollLeft=0;document.body.scrollLeft=0;const mn=document.querySelector('main');if(mn)mn.scrollLeft=0;computeWindow();document.body.classList.toggle('seasons-mode',S.settings.mode==='seasons');renderHeader();if(S.settings.mode==='seasons')renderSeasons();else renderWheel();renderSubmenu();renderMoodChart();renderLeft();renderRight();}
+
+function renderHeader(){
+  const T=$('#tabs');T.innerHTML='';
+  const mk=(label,on,hue,fn,sub)=>{const b=document.createElement('button');b.className='tab'+(on?' on':'');if(hue){const d=document.createElement('span');d.className='dot';d.style.background=hue;b.appendChild(d);}b.appendChild(document.createTextNode(label));if(sub){const s=document.createElement('span');s.className='dimtext';s.textContent=' · '+sub;b.appendChild(s);}b.onclick=fn;T.appendChild(b);};
+  mk('All rings',S.settings.mode==='all',null,()=>setView([]));
+  mk('Seasons',S.settings.mode==='seasons',null,()=>{S.settings.mode='seasons';S.settings.ringId=null;save();render();});
+  const inView=viewSet();allRings().forEach(r=>{const b=branchOf(r);mk(r.name,inView.includes(r.id),r.hue,e=>{if(e&&(e.ctrlKey||e.metaKey||e.shiftKey)){const ids=inView.includes(r.id)?inView.filter(x=>x!==r.id):[...inView,r.id];setView(ids);}else setView([r.id]);},b?b.name:null);});
+  T.querySelectorAll('.tab').forEach((t,k)=>{if(k>1)t.title='Click for this ring alone. Ctrl-click to add it to the view.';});
+  const B=$('#branches');B.innerHTML='';
+  const r=S.settings.mode==='ring'?ringById(S.settings.ringId):null;
+  if(r&&r.type!=='mood'){
+    const pill=(label,on,fn,title)=>{const p=document.createElement('button');p.className='pill'+(on?' on':'');p.textContent=label;if(title)p.title=title;p.onclick=fn;B.appendChild(p);};
+    pill('main',!r.activeBranch,()=>{r.activeBranch=null;save();render();},'The real plan for this ring');
+    (r.branches||[]).forEach(b=>pill(b.name,r.activeBranch===b.id,()=>{r.activeBranch=b.id;save();render();},'A branch: a what-if copy of this ring'));
+    pill('+ branch',false,()=>{panel={mode:'branch',ring:r};renderRight();},'Branch this ring to try an idea');
+    if(r.activeBranch){const fake={target:{dataset:{ringId:r.id}}};pill('\u2191 merge into main',false,()=>act('merge',r.activeBranch,fake),'Replace main with this branch');pill('\u00d7 delete branch',false,()=>act('delbranch',r.activeBranch,fake),'Throw this branch away');}
+  }
+  $('#win').textContent=(W.live?`${MON[W.ws.getMonth()]} ${W.ws.getFullYear()} to ${MON[W.we.getMonth()]} ${W.we.getFullYear()}`:`History: ${S.settings.viewYear}`)+(S.savedAt?` · saved ${new Date(S.savedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:'');
+  const bk=$('#backup');const due=S.items.length>0&&S.lastExportSig!==dataSig();bk.textContent=(offlineReady?'offline ready':'not ready for offline')+(due?' \u00b7 back up':'');bk.style.color=(due||!offlineReady)?'var(--accent)':'';bk.onclick=()=>{if(due)act('export');};
+  const bn=$('#banner');if(S.items.length===0&&!bannerDismissed){bn.innerHTML=''+(installed()?'Empty wheel. Settings, then Import JSON.':'Tap Share, then Add to Home Screen. Open it from that icon, then import your wheel there.')+'<button class="icon" id="bannerx" title="Dismiss">&times;</button>';bn.classList.add('show');$('#bannerx').onclick=()=>{bannerDismissed=true;bn.classList.remove('show');};}else bn.classList.remove('show');
+}
+
+function layoutRings(rings){
+  rings=rings.filter(r=>r.type!=='mood');const RING_OUT=ringOut();
+  const n=rings.length,gap=6;let span=RING_OUT-RING_IN;let thick=(span-gap*(n-1))/n;
+  if(n===1)thick=Math.min(thick,150);
+  let r1=RING_OUT;const out={};rings.forEach(r=>{out[r.id]={r0:r1-thick,r1};r1-=thick+gap;});return out;
+}
+
+function renderWheel(){
+  const svg=$('#wheel');svg.innerHTML='';callouts=[];
+  el('circle',{cx:C,cy:C,r:R,fill:'var(--disc)'},svg);
+  const gW=el('g',{},svg),gD=el('g',{},svg),gR=el('g',{},svg),gE=el('g',{},svg),gT=el('g',{},svg),gL=el('g',{},svg);
+  // month wedges
+  for(let m=0;m<12;m++){
+    const y=slotYear(m);let a0=ang(new Date(y,m,1)),a1=ang(new Date(y,m+1,1));if(a1<=a0)a1+=360;
+    el('path',{d:ringPath(HOLE,R,a0,a1),class:'wedge'+(m%2?' alt':''),'data-month':m,'data-year':y},gW);
+    const [x0,y0]=pol(HOLE,a0),[x1,y1]=pol(R,a0);el('line',{x1:x0,y1:y0,x2:x1,y2:y1,class:'div'},gD);
+    const am=(a0+a1)/2;const [lx,ly]=pol(R-14,am);
+    const lab=el('text',{x:lx,y:ly,class:'mlabel','text-anchor':'middle','dominant-baseline':'middle',transform:`rotate(${norm(am)>90&&norm(am)<270?am+180:am} ${lx} ${ly})`},gL);txt(lab,MON[m]);
+    if(m===0||(W.live&&m===W.t.getMonth()&&y===W.t.getFullYear())){const [yx,yy]=pol(R-28,am);const yl=el('text',{x:yx,y:yy,class:'ylabel','text-anchor':'middle','dominant-baseline':'middle',transform:`rotate(${norm(am)>90&&norm(am)<270?am+180:am} ${yx} ${yy})`},gL);txt(yl,String(y));}
+  }
+  const rings=drawnRings();const lay=layoutRings(rings);
+  rings.forEach(r=>{if(r.type!=='mood')drawRing(r,lay[r.id],gR,gL);});
+  const moodR=rings.find(r=>r.type==='mood');if(moodR){const alone=!rings.some(r=>r.type!=='mood');drawMood(moodR,alone?RING_IN:MOOD_IN,alone?366:MOOD_OUT,gR,gL,alone);}
+  // events + check-ins
+  const labels=[];
+  rings.flatMap(r=>ringItems(r)).filter(i=>i.kind==='event'||(i.kind==='checkin'&&S.settings.mode==='ring')).forEach(ev=>{
+    const d=pD(ev.date);if(!inWin(d))return;const a=ang(d);const past=W.live&&d<W.t;
+    const rIn=ev.kind==='checkin'?lay[ev.ringId].r0:HOLE;
+    const [x0,y0]=pol(rIn,a),[x1,y1]=pol(R,a);
+    const g=el('g',{class:past?'past':''},gE);
+    el('line',{x1:x0,y1:y0,x2:x1,y2:y1,class:'evline'},g);
+    el('line',{x1:x0,y1:y0,x2:x1,y2:y1,class:'evhit','data-id':ev.id},g);
+    el('circle',{cx:x1,cy:y1,r:3.5,class:'evdot'},g);
+    labels.push({a,text:ev.title,id:ev.id,past});
+  });
+  placeLabels(labels.concat(callouts),gE);
+  // today
+  if(W.live){const a=ang(W.t);const [x0,y0]=pol(HOLE,a),[x1,y1]=pol(R+8,a);el('line',{x1:x0,y1:y0,x2:x1,y2:y1,class:'todayline'},gT);}
+  // centre
+  const ct=el('text',{x:C,y:C+4,class:'centre'},gT);
+  if(S.settings.mode==='ring'){const r=ringById(S.settings.ringId);txt(ct,(r?r.name:'').toUpperCase());}
+  else if(S.settings.mode==='multi'){txt(ct,drawnRings().map(r=>r.name.toUpperCase()).join(' · '));}
+}
+
+let callouts=[];
+function placeLabels(labels,g){
+  const sides={L:[],R:[]};
+  labels.forEach(l=>{const n=norm(l.a);const [x,y]=pol(R+13,l.a);l.x=x;l.y=y;l.right=n<180;(l.right?sides.R:sides.L).push(l);});
+  Object.values(sides).forEach(list=>{list.sort((a,b)=>a.y-b.y);for(let i=1;i<list.length;i++)if(list[i].y-list[i-1].y<15)list[i].y=list[i-1].y+15;});
+  labels.forEach(l=>{
+    if(l.callout){const [x0,y0]=pol(l.rOut,l.a),[x1,y1]=pol(R+6,l.a);const cls='calloutline'+(l.past?' past':'');el('line',{x1:x0,y1:y0,x2:x1,y2:y1,class:cls},g);el('line',{x1:x1,y1:y1,x2:l.right?l.x-3:l.x+3,y2:l.y,class:cls},g);}
+    const t=el('text',{x:l.x,y:l.y+4,class:(l.callout?'callout':'evlabel')+(l.past?' past':''),'text-anchor':l.right?'start':'end','data-id':l.id},g);txt(t,l.text);
+  });
+}
+function arcLabel(parent,r0,r1,a0,a1,text,fill,halo,item,past){
+  const r=(r0+r1)/2;const len=(a1-a0)*Math.PI/180*r;const need=text.length*6.8+8;
+  const mid=norm((a0+a1)/2);const rev=mid>90&&mid<270;
+  const put=(rad,str)=>{const id='p'+uid();const defs=el('defs',{},parent);el('path',{id,d:arcPath(rad,a0,a1,rev)},defs);const t=el('text',{class:'arclabel'+(halo?' halo':''),fill,'dominant-baseline':'middle'},parent);const tp=el('textPath',{href:'#'+id,startOffset:'50%','text-anchor':'middle'},t);txt(tp,str);};
+  if(len>=need){put(r,text);return;}
+  if(r1-r0>=24){const words=text.split(' ');if(words.length>1){let best=null;for(let k=1;k<words.length;k++){const A=words.slice(0,k).join(' '),B=words.slice(k).join(' ');const w=Math.max(A.length,B.length)*6.8+8;if(w<=len&&(!best||w<best.w))best={A,B,w};}if(best){const off=5.5;put(rev?r-off:r+off,best.A);put(rev?r+off:r-off,best.B);return;}}}
+  if(item)callouts.push({a:(a0+a1)/2,text,id:item.id,past:!!past,callout:true,rOut:r1});
+}
+function drawRing(r,geo,gR,gL){
+  const {r0,r1}=geo;
+  if(r.type==='mood'){drawMood(r,r0,r1,gR,gL);return;}
+  const all=ringItems(r).filter(i=>i.kind==='block'||i.kind==='goal').map(i=>{let st=pD(i.start),en=pD(i.end);if(en<st)en=st;if(st<W.ws)st=W.ws;if(en>W.we)en=W.we;return {i,s:st,e:en};}).filter(x=>x.s<=x.e);
+  const bands=levelBands(r,{r0,r1});
+  bands.forEach(({lv,r0:L0,r1:L1})=>{
+    const hue=lv.hue||r.hue;const th=L1-L0;
+    if(bands.length>1)el('path',{d:ringPath(L0,L1,ROT,ROT+359.99),fill:hue,'fill-opacity':.07,'pointer-events':'none'},gR);
+    const items=all.filter(x=>levelOf(r,x.i).id===lv.id).map(x=>({i:x.i,s:x.s,e:x.e}));
+    // a nudge of three days or less is treated as touching: the earlier block gives way to the later one
+    items.forEach(a=>items.forEach(b=>{if(a===b||a.s>b.s||(+a.s===+b.s&&a.i.id>=b.i.id))return;const ov=diffD(b.s,a.e)+1;if(ov>0&&ov<=3&&b.e>a.e)a.e=addD(b.s,-1);}));
+    // split the sub-ring at every start/end; inside each stretch the active blocks share the thickness
+    const bounds=new Set();items.forEach(x=>{bounds.add(+x.s);bounds.add(+addD(x.e,1));});
+    const B=[...bounds].sort((p,q)=>p-q);const runs={};
+    for(let k=0;k<B.length-1;k++){const st=new Date(B[k]),en=addD(new Date(B[k+1]),-1);const act=items.filter(x=>x.s<=st&&x.e>=en).sort((p,q)=>(p.s-q.s)||(q.e-p.e)||p.i.title.localeCompare(q.i.title));act.forEach((x,j)=>{const list=runs[x.i.id]=runs[x.i.id]||[];const last=list[list.length-1];if(last&&last.slot===j&&last.k===act.length&&+addD(last.e,1)===+st)last.e=en;else list.push({s:st,e:en,slot:j,k:act.length});});}
+    items.forEach(({i})=>{
+      const list=runs[i.id]||[];const fill=itemFill(r,i);let bestRun=null,bestLen=-1;
+      list.forEach(run=>{
+        const sub=run.k>1?1.5:0;const h=th/run.k;const lr1=L1-run.slot*h,lr0=lr1-h+sub;
+        const pcs=pieces(fD(run.s),fD(run.e));
+        if(i.kind==='block'){pcs.forEach(pc=>el('path',{d:ringPath(lr0,lr1,pc.a0+.4,pc.a1-.4),fill,class:'piece'+(pc.past?' past':''),'data-id':i.id},gR));}
+        else{const nW=goalWeeks(i),done=new Set(i.done||[]);for(let w=0;w<nW;w++){let [ws,we]=weekDates(i,w);if(we<run.s||ws>run.e)continue;if(ws<run.s)ws=run.s;if(we>run.e)we=run.e;pieces(fD(ws),fD(we)).forEach(pc=>{const lit=done.has(w);el('path',{d:ringPath(lr0,lr1,pc.a0+.7,pc.a1-.7),fill:lit?fill:hue,'fill-opacity':lit?1:.14,stroke:hue,'stroke-opacity':lit?0:.5,'stroke-width':.8,class:'piece'+(pc.past&&!lit?' past':''),'data-id':i.id,'data-week':w},gR);});}}
+        pcs.forEach(pc=>{const len=(pc.a1-pc.a0)*(lr0+lr1)/2;if(len>bestLen){bestLen=len;bestRun={pc,lr0,lr1};}});
+      });
+      if(bestRun){const {pc,lr0,lr1}=bestRun;if(i.kind==='block')arcLabel(gL,lr0,lr1,pc.a0,pc.a1,i.title,pc.past?'#9a8b76':inkFor(fill),false,i,pc.past);else arcLabel(gL,lr0,lr1,pc.a0,pc.a1,i.title,'#efe3d0',true,i,pc.past);}
+    });
+  });
+  if(S.settings.mode!=='ring'){
+    ringItems(r).filter(i=>i.kind==='checkin').forEach(ci=>{const d=pD(ci.date);if(!inWin(d))return;const a=ang(d);const past=W.live&&d<W.t;const [x0,y0]=pol(r0-3,a),[x1,y1]=pol(r1+3,a);const g=el('g',{class:past?'past':''},gR);el('line',{x1:x0,y1:y0,x2:x1,y2:y1,class:'tick','data-id':ci.id},g);el('circle',{cx:x1,cy:y1,r:2.5,fill:'#efe3d0','data-id':ci.id,class:'piece'},g);});
+  }
+}
+
+function weekStart(d){return addD(d,-((d.getDay()+6)%7));}
+function moodStats(){const st={};(S.moodMetrics||[]).forEach(m=>{const vals=(S.mood||[]).map(r=>r.v[m.key]).filter(v=>v!==undefined&&v!==null&&v!=='');st[m.key]={min:Math.min(...vals),max:Math.max(...vals)};});return st;}
+function moodGoodness(m,v,st){const {min,max}=st[m.key];if(!(max>min))return .5;const t=(v-min)/(max-min);return m.good==='high'?t:1-t;}
+function baseLabel(){const b=S.settings.moodBase||'prev';return b==='quarter'?'vs the 3-month average before it':b==='year'?'vs the same time a year ago':S.settings.moodGrain==='week'?'vs the week before':'vs the day before';}
+function moodYears(){const all=[...new Set((S.mood||[]).map(x=>+x.date.slice(0,4)))].sort();const sel=(S.settings.moodYears||[]).filter(y=>all.includes(y));return {all,shown:sel.length?sel:all};}
+function moodModel(){
+  const data=S.mood||[],M=S.moodMetrics||[];const byDate={};data.forEach(row=>{byDate[row.date]=row.v;});const st=moodStats();
+  const spans={};M.forEach(m=>{const logged=data.filter(x=>x.v[m.key]!==undefined&&x.v[m.key]!=='');const firstNZ=logged.find(x=>+x.v[m.key]>0);spans[m.key]={s0:firstNZ?pD(firstNZ.date):null,s1:logged.length?pD(logged[logged.length-1].date):null,blankGood:m.blank==='good'||(m.blank===undefined&&m.good==='low')};});
+  const good=(m,d)=>{const v=byDate[fD(d)];const has=v&&v[m.key]!==undefined&&v[m.key]!=='';if(has)return moodGoodness(m,+v[m.key],st);const sp=spans[m.key];if(sp.blankGood&&sp.s0&&d>=sp.s0&&d<=sp.s1)return 1;return null;};
+  const index=(d,keys)=>{let sum=0,n=0;M.forEach(m=>{if(keys&&!keys.includes(m.key))return;const g=good(m,d);if(g!==null){sum+=g;n++;}});return n?Math.round(100*sum/n):null;};
+  return {byDate,st,good,index,M};
+}
+function drawMood(r,r0,r1,gR,gL,alone){
+  const data=S.mood||[],M=S.moodMetrics||[];
+  if(!data.length||!M.length){el('path',{d:ringPath(r0,r1,ROT,ROT+359.99),fill:r.hue,'fill-opacity':.08,'data-mood':'none',class:'piece'},gR);return;}
+  const model=moodModel();const hidden=S.settings.moodHidden||[];const bands=(alone?[{key:'__index',label:'Index',good:'high'},...M]:M).filter(b=>!hidden.includes(b.key));
+  if(!bands.length){el('path',{d:ringPath(r0,r1,ROT,ROT+359.99),fill:r.hue,'fill-opacity':.08,'pointer-events':'none'},gR);return;}
+  const n=bands.length,gap=alone?5:1.5,th=(r1-r0-gap*(n-1))/n;
+  const years=alone?moodYears().shown:null;
+  bands.forEach((m,k)=>{
+    const b1=r1-k*(th+gap),b0=b1-th;
+    el('path',{d:ringPath(b0,b1,ROT,ROT+359.99),fill:'#000','fill-opacity':.18,'pointer-events':'none'},gR);
+    const gOf=d=>{if(m.key==='__index'){const ix=model.index(d);return ix===null?null:ix/100;}return model.good(m,d);};
+    if(S.settings.moodGrain==='delta'){S.settings.moodGrain='week';S.settings.moodMode='change';}
+    const weekly=S.settings.moodGrain==='week';const deltaMode=S.settings.moodMode==='change';
+    const weekAvg=(d0,d1)=>{let sum=0,n=0;for(let x=new Date(d0);x<=d1;x=addD(x,1)){const v=gOf(x);if(v!==null){sum+=v;n++;}}return n?sum/n:null;};
+    const wedge=(d,s0,s1,limit)=>{if(weekly&&((d.getDay()+6)%7)!==0&&!(d.getDate()===1&&d.getMonth()===0))return;let d0=d,d1=weekly?addD(weekStart(d),6):d;if(weekly&&limit&&d1>limit)d1=limit;let g,fill;if(deltaMode){const base=S.settings.moodBase||'prev';const cur=weekly?weekAvg(d0,d1):gOf(d);let prev=null;
+      if(base==='quarter'){prev=weekAvg(addD(d0,-91),addD(d0,-1));}
+      else if(base==='year'){prev=weekly?weekAvg(addD(d0,-365),addD(d1,-365)):weekAvg(addD(d,-368),addD(d,-362));}
+      else if(weekly){const ps=addD(weekStart(d0),-7);prev=weekAvg(ps,addD(ps,6));}
+      else{for(let k=1;k<=3&&prev===null;k++)prev=gOf(addD(d,-k));}
+      if(cur===null||prev===null)return;g=cur-prev;fill=rampDelta(g);}else if(weekly){g=weekAvg(d0,d1);if(g===null)return;fill=ramp(g);}else{g=gOf(d);if(g===null)return;fill=ramp(g);}let a0=ang(d0),a1=ang(addD(d1,1));if(a1<=a0)a1+=360;el('path',{d:ringPath(s0,s1,a0+.1,a1-.1),fill,class:'piece','data-mood':fD(d0),'data-span':weekly?fD(d1):'','data-delta':deltaMode?Math.round(g*100):''},gR);};
+    if(alone){
+      // one thin band per year, oldest inside, newest outside; same day of year lines up across years
+      const ny=years.length,yg=1.2,yth=(th-yg*(ny-1))/ny;
+      years.forEach((y,j)=>{const s1=b1-(ny-1-j)*(yth+yg),s0=s1-yth;el('line',{x1:pol(s0,ROT)[0],y1:pol(s0,ROT)[1],x2:pol(s1,ROT)[0],y2:pol(s1,ROT)[1],stroke:'var(--line2)','stroke-width':.6},gR);
+        const end=y===W.t.getFullYear()?W.t:new Date(y,11,31);for(let d=new Date(y,0,1);d<=end;d=addD(d,1))wedge(d,s0,s1,end);
+        const [tx,ty]=pol((s0+s1)/2,ROT-1.2);el('text',{x:tx,y:ty,'font-size':yth>=9?'8':'6.5',fill:'var(--muted)','text-anchor':'end','dominant-baseline':'middle',transform:`rotate(${ROT} ${tx} ${ty})`,'pointer-events':'none'},gL).textContent=String(y).slice(2);});
+      arcLabel(gL,b0,b1,ang(addD(W.t,-364))+2,ang(addD(W.t,-364))+75,m.key==='__index'?'Index (all four combined)':m.label+(m.good==='high'?' (high is good)':' (low is good)'),'#efe3d0',true);
+    }else{
+      const lo=W.live?addD(W.t,-364):W.ws,hi=W.live?W.t:W.we;
+      for(let d=new Date(lo);d<=hi;d=addD(d,1))wedge(d,b0,b1,hi);
+    }
+  });
+}
+/* ---------- left rail: seasons + prompts ---------- */
+const SEASONS=[{name:'Winter',m0:11,len:3},{name:'Spring',m0:2,len:3},{name:'Summer',m0:5,len:3},{name:'Fall',m0:8,len:3}];
+function seasonAt(d){const m=d.getMonth();const s=SEASONS.find(s=>[0,1,2].some(k=>(s.m0+k)%12===m));let y=d.getFullYear();if(s.m0===11&&m!==11)y--;const start=new Date(y,s.m0,1),end=new Date(y,s.m0+s.len,0);return {name:s.name,start,end,key:s.name+'-'+y,label:s.name+' '+(s.m0===11?y+'-'+String(y+1).slice(2):y)};}
+function overlaps(i,a,b){const [s,e]=itemRange(i);return s<=b&&e>=a;}
+function seasonsAhead(n){const out=[];let sea=seasonAt(W.t);for(let k=0;k<n;k++){out.push(sea);sea=seasonAt(addD(sea.end,1));}return out;}
+function seasonProgress(sea){const rings=focusRings();const checks=S.seasonChecks[sea.key]||{};const done=rings.filter(r=>checks[r.id]).length;return {done,total:rings.length,complete:rings.length>0&&done===rings.length};}
+function ringSeasonNote(sea,r){return ((S.seasonRingNotes||{})[sea.name]||{})[r.id]||'';}
+function renderLeft(){
+  const L=$('#left');const t=W.t;
+  const yrs={};(S.ideas||[]).filter(i=>i.status==='open').forEach(i=>{yrs[i.year]=(yrs[i.year]||0)+1;});
+  let hz='';Object.keys(yrs).map(Number).sort().forEach(y=>{const due=y<=t.getFullYear()||(y===t.getFullYear()+1&&t.getMonth()>=9);if(due)hz+=`<div class="flag" data-horizon="${y}" style="cursor:pointer">${y} has ${yrs[y]} idea${yrs[y]>1?'s':''} waiting for a decision. Open the horizon.</div>`;});
+  if(hz)hz=`<div class="season"><h2>Decide</h2>${hz}</div>`;
+  let h=hz+'<h2>Season reviews</h2>';
+  seasonsAhead(2).forEach((sea,k)=>{
+    const pr=seasonProgress(sea);const checks=S.seasonChecks[sea.key]||{};
+    const empty=focusRings().filter(r=>!ringItems(r).some(i=>overlaps(i,sea.start,sea.end))&&!checks[r.id]);
+    h+=`<div class="row clickable" data-season-open="${sea.key}"><span class="name">${esc(sea.label)}</span><span class="meta">${pr.complete?'reviewed':pr.done+' of '+pr.total+' rings'}</span></div>`;
+    if(k===0&&empty.length)h+=`<div class="flag">Nothing planned for ${esc(empty.map(r=>r.name).join(', '))} this ${esc(sea.name.toLowerCase())}.</div>`;
+  });
+  h+=`<div class="dimtext" style="margin-top:8px">Open the Seasons tab to review each ring, read what you know about the season, and plan from there.</div>`;
+  L.innerHTML=h;
+  L.querySelectorAll('[data-season-open]').forEach(d=>d.onclick=()=>{S.settings.mode='seasons';S.settings.ringId=null;openSeason=d.dataset.seasonOpen;save();render();});
+  L.querySelectorAll('[data-horizon]').forEach(f=>f.onclick=()=>{panel={mode:'horizon',year:+f.dataset.horizon};renderRight();});
+}
+function buildMoodControls(B,r){const grp=t=>{const h=document.createElement('div');h.className='grp';h.textContent=t;B.appendChild(h);};grp('Grain');const mk2=(label,on,g)=>{const p=document.createElement('button');p.className='pill'+(on?' on':'');p.textContent=label;p.onclick=()=>{S.settings.moodGrain=g;save();render();};B.appendChild(p);};if(S.settings.moodGrain==='delta'){S.settings.moodGrain='week';S.settings.moodMode='change';}mk2('Days',!S.settings.moodGrain||S.settings.moodGrain==='day','day');mk2('Weeks',S.settings.moodGrain==='week','week');grp('Colour');const mk3=(label,on,v)=>{const p=document.createElement('button');p.className='pill'+(on?' on':'');p.textContent=label;p.onclick=()=>{S.settings.moodMode=v;save();render();};B.appendChild(p);};mk3('Value',S.settings.moodMode!=='change','value');mk3('Change',S.settings.moodMode==='change','change');
+    if(S.settings.moodMode==='change'){const base=S.settings.moodBase||'prev';const mk4=(label,v)=>{const p=document.createElement('button');p.className='pill'+(base===v?' on':'');p.textContent=label;p.style.fontSize='12px';p.onclick=()=>{S.settings.moodBase=v;save();render();};B.appendChild(p);};grp('Baseline');mk4('vs previous','prev');mk4('vs 3-month average','quarter');mk4('vs a year ago','year');}
+    grp('Bands');const hid=S.settings.moodHidden||[];const bp=(label,key)=>{const p=document.createElement('button');p.className='pill'+(hid.includes(key)?'':' on');p.textContent=label;p.title='Show or hide this band';p.onclick=()=>{let h=[...(S.settings.moodHidden||[])];if(h.includes(key))h=h.filter(x=>x!==key);else h.push(key);S.settings.moodHidden=h;save();render();};B.appendChild(p);};bp('Index','__index');(S.moodMetrics||[]).forEach(m=>bp(m.label,m.key));grp('Years');const my=moodYears();const selY=(S.settings.moodYears||[]).filter(y=>my.all.includes(y));const yp=(label,on,fn)=>{const p=document.createElement('button');p.className='pill'+(on?' on':'');p.textContent=label;p.onclick=fn;B.appendChild(p);};yp('All years',!selY.length,()=>{S.settings.moodYears=[];save();render();});my.all.forEach(y=>yp(String(y),selY.includes(y),()=>{let cur=[...selY];if(cur.includes(y))cur=cur.filter(x=>x!==y);else cur.push(y);if(cur.length===my.all.length)cur=[];S.settings.moodYears=cur;save();render();}));}
+function renderSubmenu(){
+  const r=S.settings.mode==='ring'?ringById(S.settings.ringId):null;const moodAlone=!!r&&r.type==='mood'&&(S.mood||[]).length;const ok=!!r&&(r.type!=='mood'||moodAlone);
+  document.body.classList.toggle('ring-mode',ok);const box=$('#submenu');if(!ok){box.innerHTML='';return;}
+  if(moodAlone){box.innerHTML='<h2>Mood view</h2>';buildMoodControls(box,r);return;}
+  const L=r.levels||[];const act=L.length?activeLevel(r):null;
+  let h=`<h2>${esc(r.name)} sub-rings</h2>`;
+  if(!L.length)h+=`<div class="dimtext" style="margin-bottom:6px">One band in the ring colour. Press + to name it; press + again for a second layer inside it.</div>`;
+  L.forEach((l,k)=>{const n=S.items.filter(i=>i.ringId===r.id&&(i.levelId||null)===l.id&&onBranch(i,r)&&(i.kind==='block'||i.kind==='goal')).length;h+=`<div class="row clickable sub ${act&&act.id===l.id?'sel':''} ${l.hidden?'hid':''}" data-sub="${l.id}"><span class="dot" style="background:${toned(l.hue,l.tone||0)}"></span><span class="name">${esc(l.name||('Sub-ring '+(k+1)))}</span><span class="meta">${n}</span><button class="icon" data-subeye="${l.id}" title="Show or hide">${l.hidden?'&#9675;':'&#9679;'}</button></div>`;});
+  h+=`<div class="row ghost" data-subadd="${r.id}">+ sub-ring</div>`;
+  if(act){h+=`<div class="subedit"><input type="text" data-subname="${act.id}" value="${esc(act.name)}" placeholder="Name this sub-ring"><div class="swatches" style="margin-top:6px;align-items:center"><input type="color" data-subcolor="${act.id}" value="${act.hue}" title="Any colour">${HUES.map(c=>`<span class="sw ${c===act.hue?'on':''}" data-subhue="${c}" style="background:${c};width:16px;height:16px"></span>`).join('')}</div><label>Tone <span class="dimtext">darker to lighter</span></label><input type="range" min="-3" max="3" step="1" value="${act.tone||0}" data-subtone="${act.id}"><div class="actions" style="margin-top:8px"><button class="btn sm" data-subunify="${act.id}" title="Reset every block in this sub-ring to its colour">Unify</button><button class="btn sm danger" data-subdel="${act.id}">Remove</button></div></div>`;}
+  h+=`<div class="dimtext" style="margin-top:6px">New blocks go to the selected sub-ring.</div>`;
+  box.innerHTML=h;bindSubringPanel(box);
+}
+function bindSubringPanel(L){
+  const r=S.settings.mode==='ring'?ringById(S.settings.ringId):null;if(!r)return;
+  const redraw=()=>{save();renderWheel();renderSubmenu();};
+  L.querySelectorAll('.row[data-sub]').forEach(row=>row.onclick=e=>{if(e.target.closest('[data-subeye]'))return;r.activeLevel=row.dataset.sub;save();renderSubmenu();});
+  L.querySelectorAll('[data-subeye]').forEach(b=>b.onclick=()=>{const l=r.levels.find(x=>x.id===b.dataset.subeye);l.hidden=!l.hidden;redraw();});
+  L.querySelectorAll('[data-subadd]').forEach(b=>b.onclick=()=>{r.levels=r.levels||[];const first=r.levels.length===0;const lv={id:uid(),name:first?r.name:'',hue:first?r.hue:nextHue(r)};r.levels.push(lv);if(first)S.items.forEach(i=>{if(i.ringId===r.id&&(i.kind==='block'||i.kind==='goal'))i.levelId=lv.id;});r.activeLevel=lv.id;redraw();const inp=L.querySelector('[data-subname]');if(inp){inp.focus();inp.select();}});
+  L.querySelectorAll('[data-subname]').forEach(inp=>{let t;inp.oninput=()=>{const l=r.levels.find(x=>x.id===inp.dataset.subname);l.name=inp.value;const row=L.querySelector(`.row[data-sub="${l.id}"] .name`);if(row)row.textContent=inp.value||'Sub-ring';clearTimeout(t);t=setTimeout(save,300);};});
+  L.querySelectorAll('[data-subcolor]').forEach(inp=>inp.oninput=()=>{const l=r.levels.find(x=>x.id===inp.dataset.subcolor);l.hue=inp.value;save();renderWheel();const d=L.querySelector(`.row[data-sub="${l.id}"] .dot`);if(d)d.style.background=l.hue;L.querySelectorAll('[data-subhue]').forEach(x=>x.classList.toggle('on',x.dataset.subhue===l.hue));});
+  L.querySelectorAll('[data-subhue]').forEach(sw=>sw.onclick=()=>{const l=activeLevel(r);l.hue=sw.dataset.subhue;redraw();});
+  L.querySelectorAll('[data-subtone]').forEach(sl=>{sl.oninput=()=>{const l=r.levels.find(x=>x.id===sl.dataset.subtone);l.tone=+sl.value;renderWheel();};sl.onchange=()=>{save();renderSubmenu();};});
+  L.querySelectorAll('[data-subunify]').forEach(b=>b.onclick=()=>{S.items.forEach(i=>{if(i.ringId===r.id&&(i.kind==='block'||i.kind==='goal')&&levelOf(r,i).id===b.dataset.subunify){i.shade=0;delete i.color;}});redraw();});
+  L.querySelectorAll('[data-subdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.subdel;r.levels=r.levels.filter(l=>l.id!==id);const fb=r.levels[0]?r.levels[0].id:null;S.items.forEach(i=>{if(i.ringId===r.id&&i.levelId===id)i.levelId=fb;});r.activeLevel=fb;redraw();});
+}
+let openSeason=null;
+function renderSeasons(){
+  const box=$('#seasons');const seas=seasonsAhead(4);
+  if(!openSeason||!seas.some(x=>x.key===openSeason)){const first=seas.find(x=>!seasonProgress(x).complete)||seas[0];openSeason=first.key;}
+  let h='';
+  seas.forEach((sea,k)=>{
+    const pr=seasonProgress(sea);const checks=S.seasonChecks[sea.key]||{};
+    const prevDone=k===0||seasonProgress(seas[k-1]).complete;
+    const open=openSeason===sea.key;
+    h+=`<div class="scard ${open?'':'closed'}"><div class="shead" data-season-toggle="${sea.key}"><span class="chev">${open?'&#9662;':'&#9656;'}</span><h3>${esc(sea.label)}</h3><span class="dimtext">${fmt(sea.start)} to ${fmt(sea.end)}</span><span class="meta">${pr.complete?'reviewed':pr.done+' of '+pr.total+' rings reviewed'}${!prevDone?' · review the previous season first':''}</span></div>`;
+    h+=`<div class="sbody"><textarea class="seasonnotes" data-season-notes="${sea.name}" placeholder="What ${sea.name.toLowerCase()} is like and what to be thinking about.">${esc((S.seasonNotes||{})[sea.name]||'')}</textarea>`;
+    const stray=(S.tray||[]).filter(t=>t.seasonKey===sea.key);
+    h+=`<div class="dimtext" style="margin:6px 0 2px">To schedule this ${esc(sea.name.toLowerCase())}</div>`+trayRows(stray,false)+trayAdd(sea.key,sea.label);
+    focusRings().forEach(r=>{
+      const items=ringItems(r).filter(i=>overlaps(i,sea.start,sea.end)).sort((a,b)=>(a.start||a.date)<(b.start||b.date)?-1:1);
+      h+=`<div class="sring"><input type="checkbox" data-season="${sea.key}" data-ring="${r.id}" ${checks[r.id]?'checked':''} title="Reviewed ${esc(r.name)} for ${esc(sea.label)}">`;
+      h+=`<div class="rhead"><span class="dot" style="background:${r.hue}"></span><span class="nm">${esc(r.name)}</span><span class="cnt">${items.length?items.length+' planned':'nothing planned'}</span></div>`;
+      h+=`<textarea data-ring-season="${sea.name}|${r.id}" placeholder="What you know about ${esc(r.name)} in ${esc(sea.name.toLowerCase())}.">${esc(ringSeasonNote(sea,r))}</textarea>`;
+      h+=`<div class="planned">${items.map(i=>`<span class="chip" data-item="${i.id}">${esc(i.title)}<span class="dimtext"> · ${i.kind==='event'||i.kind==='checkin'?fmt(pD(i.date)):fmt(pD(i.start))}</span></span>`).join('')}<span class="chip add" data-plan-ring="${r.id}" data-plan-season="${sea.key}">+ plan ${esc(r.name)} for ${esc(sea.name.toLowerCase())}</span></div></div>`;
+    });
+    h+='</div></div>';
+  });
+  box.innerHTML=h;
+  box.querySelectorAll('[data-season-toggle]').forEach(d=>d.onclick=()=>{openSeason=openSeason===d.dataset.seasonToggle?null:d.dataset.seasonToggle;renderSeasons();});
+  box.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.onchange=()=>{const k=cb.dataset.season;S.seasonChecks[k]=S.seasonChecks[k]||{};S.seasonChecks[k][cb.dataset.ring]=cb.checked;const sea=seasonsAhead(4).find(x=>x.key===k);if(sea&&seasonProgress(sea).complete&&openSeason===k)openSeason=null;save();renderSeasons();renderLeft();});
+  box.querySelectorAll('.seasonnotes').forEach(ta=>{let timer;ta.oninput=()=>{S.seasonNotes=S.seasonNotes||{};S.seasonNotes[ta.dataset.seasonNotes]=ta.value;clearTimeout(timer);timer=setTimeout(save,400);};});
+  box.querySelectorAll('[data-ring-season]').forEach(ta=>{let timer;ta.oninput=()=>{const [sn,rid]=ta.dataset.ringSeason.split('|');S.seasonRingNotes=S.seasonRingNotes||{};S.seasonRingNotes[sn]=S.seasonRingNotes[sn]||{};S.seasonRingNotes[sn][rid]=ta.value;clearTimeout(timer);timer=setTimeout(save,400);};});
+  box.querySelectorAll('[data-item]').forEach(c=>c.onclick=()=>{panel={mode:'item',id:c.dataset.item};renderRight();});
+  bindTray(box);
+  box.querySelectorAll('[data-plan-ring]').forEach(c=>c.onclick=()=>{const sea=seasonsAhead(4).find(x=>x.key===c.dataset.planSeason);panel={mode:'new',ringId:c.dataset.planRing,start:fD(sea.start),end:fD(sea.end),label:ringById(c.dataset.planRing).name+' · '+sea.label};renderRight();});
+}
+/* ---------- right panel ---------- */
+function renderRight(){
+  const Rt=$('#right');
+  const m=panel.mode;
+  if(m==='rings')Rt.innerHTML=viewRings()+viewDone();
+  else if(m==='item')Rt.innerHTML=viewItem(panel.id);
+  else if(m==='edit')Rt.innerHTML=formItem(panel.item,panel.isNew);
+  else if(m==='new')Rt.innerHTML=viewNew(panel);
+  else if(m==='ring')Rt.innerHTML=formRing(panel.ring,panel.isNew);
+  else if(m==='branch')Rt.innerHTML=viewBranch(panel.ring);
+  else if(m==='horizon')Rt.innerHTML=viewHorizon();
+  else if(m==='paste')Rt.innerHTML=backBtn()+'<h3>Paste a wheel</h3><textarea id="paste-json" style="min-height:200px" placeholder="Paste the exported JSON here"></textarea><div class="actions"><button class="btn primary" data-act="pastego">Import</button></div>';
+  else if(m==='idea')Rt.innerHTML=viewIdea(panel.id);
+  else if(m==='settings')Rt.innerHTML=viewSettings();
+  else if(m==='mood')Rt.innerHTML=viewMood();
+  bindRight(Rt);
+}
+function backBtn(){const f=panel.from;let label='Rings';if(f){if(f.mode==='item'){const it=byId(f.id);label=it?it.title:'Back';}else if(f.mode==='idea')label='Idea';else if(f.mode==='horizon')label='Horizon';else if(f.mode==='new')label='Add';else if(f.mode==='ring')label=f.ring?f.ring.name:'Ring';else if(f.mode==='settings')label='Settings';}return `<div class="actions" style="margin-top:0;margin-bottom:10px"><button class="btn sm" data-act="back">&larr; ${esc(label)}</button></div>`;}
+
+function ringNotes(r){return `<label>About ${esc(r.name)} <span id="notes-state" class="dimtext"></span></label><textarea id="live-notes" data-ring-notes="${r.id}" placeholder="Notes to yourself about this ring: what it is for, how you want the year to feel here, rules you have set.">${esc(r.notes||'')}</textarea>`;}
+function viewRings(){
+  let h='';
+  if(S.settings.mode==='ring'){const r=ringById(S.settings.ringId);if(r)h+=ringNotes(r)+'<div style="height:8px"></div>';}
+  h+='<h2>Rings, outside to inside</h2>';
+  allRings().forEach(r=>{
+    const n=ringItems(r).length;const b=branchOf(r);
+    h+=`<div class="row clickable" draggable="true" data-ring="${r.id}"><span class="dot" style="background:${r.hue}"></span><span class="name">${esc(r.name)}</span>${b?`<span class="dimtext">· ${esc(b.name)}</span>`:''}<span class="meta">${r.type==='mood'?'reference':n+' items'}</span><button class="icon" data-act="eye" data-id="${r.id}" title="Show or hide">${r.visible===false?'&#9675;':'&#9679;'}</button></div>`;
+  });
+  h+=`<div class="row ghost" data-act="addring">+ add ring</div>`;
+  h+='<h2>To schedule</h2>';
+  const tray=S.tray||[];
+  h+=tray.length?trayRows(tray,true):'<div class="dimtext">Things you want to do but have not placed yet. Drag one onto the wheel to make it an event, or click it to place it as anything.</div>';
+  h+=trayAdd('', '');
+  h+=`<div class="dimtext" style="margin-top:6px">${S.settings.mode==='seasons'?'Click a chip to open an item. Use + Add, or a plan chip, to add something.':'Click a band, line or goal to open it. Click a month to zoom in. Shift-click adds a deadline, drag adds a block, or use + Add.'}</div>`;
+  return h;
+}
+function viewDone(){
+  const t=W.t;
+  const done=allRings().flatMap(r=>ringItems(r)).map(i=>{
+    if(i.kind==='goal'){const n=goalWeeks(i),k=goalDone(i);if(k>=n)return {d:pD(i.end),text:i.title,sub:`goal, ${k}/${n} weeks`,id:i.id};if(pD(i.end)<t)return {d:pD(i.end),text:i.title,sub:`goal ended, ${k}/${n} weeks`,id:i.id};return null;}
+    if((i.kind==='event'||i.kind==='checkin')&&pD(i.date)<t)return {d:pD(i.date),text:i.title,sub:i.kind==='checkin'?'check-in':'event',id:i.id};
+    if(i.kind==='block'&&pD(i.end)<t)return {d:pD(i.end),text:i.title,sub:'block finished',id:i.id};
+    return null;}).filter(Boolean).sort((a,b)=>b.d-a.d).slice(0,30);
+  let h='<h2>Done</h2>';
+  if(!done.length)return h+'<div class="dimtext">Finished goals, past events and completed blocks collect here.</div>';
+  done.forEach(x=>{h+=`<div class="done-item clickable" data-item="${x.id}" style="cursor:pointer">${esc(x.text)}<span class="dimtext">${fmtY(x.d)} &middot; ${esc(x.sub)}</span></div>`;});
+  return h;
+}
+function viewItem(id){
+  const i=byId(id);if(!i)return viewRings();const r=ringById(i.ringId);
+  let h=backBtn();
+  h+=`<div class="dimtext" style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:${r.hue}"></span><select id="live-ring" style="width:auto;padding:2px 6px;font-size:12px">${ringOptions(r.id)}</select><span>&middot; ${i.kind==='checkin'?'check-in':i.kind}</span></div>`;
+  h+=`<input type="text" id="live-title" value="${esc(i.title)}" placeholder="Title" style="font-size:18px;font-weight:500;margin-top:8px">`;
+  if(i.kind==='event'||i.kind==='checkin')h+=`<label>Date</label><input type="date" id="live-date" value="${i.date}">`;
+  else h+=`<div class="two"><div><label>Start</label><input type="date" id="live-start" value="${i.start}"></div><div><label>End</label><input type="date" id="live-end" value="${i.end}"></div></div>`;
+  if(i.kind==='block'||i.kind==='goal')h+=colourControls('live',r,i);
+  if(i.kind==='goal'){const n=goalWeeks(i),k=goalDone(i);h+=`<div class="muted" style="margin-top:8px">${k} of ${n} weeks done</div>`;}
+  const [is,ie]=itemRange(i);
+  if(is>W.we)h+=`<div class="flag">Not on the wheel yet. It appears when the rolling year reaches ${fmtY(is)}.</div>`;
+  else if(ie<W.ws)h+=`<div class="flag">Older than the fade window, so it is off the wheel. Settings &rarr; View shows past years.</div>`;
+  h+=`<label>Notes <span id="notes-state" class="dimtext"></span></label><textarea id="live-notes" data-id="${i.id}" placeholder="Notes for this ${i.kind==='block'?'season':i.kind}: the plan, what happened, what to change next time.">${esc(i.notes||'')}</textarea>`;
+  h+=`<div class="actions"><button class="btn" data-act="addnear" data-id="${i.id}">+ Add here</button>`;
+  if(i.kind==='goal')h+=`<button class="btn" data-act="goal" data-id="${i.id}">Open goal wheel</button>`;
+  if(i.kind!=='checkin')h+=`<button class="btn" data-act="copyfwd" data-id="${i.id}">Copy to next year</button>`;
+  if(i.kind==='event')h+=`<button class="btn" data-act="convert" data-id="${i.id}">Make it a block</button>`;
+  if(i.kind==='block')h+=`<button class="btn" data-act="convert" data-id="${i.id}">Make it an event</button>`;
+  h+=`<button class="btn danger" data-act="del" data-id="${i.id}">Delete</button>`;
+  if(i.kind==='checkin'&&i.series)h+=`<button class="btn danger" data-act="delseries" data-id="${i.id}">Delete series</button>`;
+  h+='</div>';
+  const sibs=S.items.filter(x=>x.ringId===i.ringId&&(x.branchId||null)===(i.branchId||null)&&x.kind===i.kind&&x.title===i.title).sort((a,b)=>itemRange(a)[0]-itemRange(b)[0]);
+  if(sibs.length>1){h+='<h2>Other years</h2>';sibs.forEach(x=>{const [xs,xe]=itemRange(x);const off=xs>W.we?'not on the wheel yet':xe<W.ws?'past':'';h+=`<div class="row ${x.id===i.id?'':'clickable'}" ${x.id===i.id?'':`data-item="${x.id}"`}><span class="name" style="${x.id===i.id?'':'color:var(--muted)'}">${x.kind==='event'||x.kind==='checkin'?fmtY(xs):fmtY(xs)+' to '+fmtY(xe)}</span><span class="meta">${x.id===i.id?'this one':esc(off)}</span></div>`;});}
+  return h;
+}
+function levelOptions(r,sel){return levelsOf(r).map((l,k)=>`<option value="${l.id||''}" ${(l.id||'')===(sel||'')?'selected':''}>${esc(l.name||('Sub-ring '+(k+1)))}</option>`).join('');}
+function colourControls(prefix,r,i){let h='';if(r.levels&&r.levels.length)h+=`<label>Sub-ring <button class="icon" data-act="ringform" data-id="${r.id}" style="float:right">manage sub-rings</button></label><select id="${prefix}-level">${levelOptions(r,i.levelId)}</select>`;else if(prefix==='live'&&S.settings.mode==='ring')h+=`<div class="dimtext" style="margin-top:10px">Sub-rings are built in the menu beside the wheel.</div>`;h+=`<label>Block shade <span class="dimtext">(optional)</span></label>${swatchRow(itemHue(r,i),i.shade)}`;h+=`<label>Own colour <span class="dimtext">(overrides the sub-ring colour)</span></label><div class="swatches" style="align-items:center"><input type="color" id="${prefix}-color" value="${i.color||itemHue(r,i)}">${i.color?`<button class="btn sm" data-act="clearcolor" data-id="${i.id}">use sub-ring colour</button>`:'<span class="dimtext">not set</span>'}</div>`;return h;}
+function openEndPicker(el){try{el.focus();if(el.showPicker)el.showPicker();}catch(e){}}
+function chainDates(startEl,endEl,onStart){startEl.addEventListener('change',()=>{if(!startEl.value)return;if(!endEl.value||endEl.value<startEl.value)endEl.value=startEl.value;if(onStart)onStart();openEndPicker(endEl);});}
+function ringOptions(sel){return focusRings().map(r=>`<option value="${r.id}" ${r.id===sel?'selected':''}>${esc(r.name)}</option>`).join('');}
+function swatchRow(hue,sel){return `<div class="swatches">${[0,1,2,3,4,5].map(k=>`<span class="sw ${k===(sel||0)?'on':''}" data-shade="${k}" style="background:${shade(hue,k)}"></span>`).join('')}</div>`;}
+function formItem(i,isNew){
+  const r=ringById(i.ringId)||focusRings()[0];
+  let h=backBtn()+`<h3>${isNew?'New':'Edit'} ${i.kind==='checkin'?(isNew?'check-in series':'check-in'):i.kind}</h3>`;
+  h+=`<label>Ring</label><select id="f-ring">${ringOptions(r.id)}</select>`;
+  h+=`<label>Title</label><input type="text" id="f-title" value="${esc(i.title||'')}" placeholder="${i.kind==='block'?'Field season':i.kind==='goal'?'Ski once a week':i.kind==='event'?'Fitness comp':'Quarterly check-in'}">`;
+  if(i.kind==='block'||i.kind==='goal'){
+    h+=`<div class="two"><div><label>Start</label><input type="date" id="f-start" value="${i.start||''}"></div><div><label>End</label><input type="date" id="f-end" value="${i.end||''}"></div></div>`;
+    h+=colourControls('f',r,i);
+    if(i.kind==='goal')h+=`<div class="dimtext" style="margin-top:8px">Weekly segments, ticked in the goal wheel.</div>`;
+  }else if(i.kind==='event'){h+=`<label>Date</label><input type="date" id="f-date" value="${i.date||''}">`;}
+  else if(isNew){h+=`<label>First check-in</label><input type="date" id="f-date" value="${i.date||''}"><div class="two"><div><label>Every (months)</label><input type="number" id="f-every" value="3" min="1" max="12"></div><div><label>How many</label><input type="number" id="f-count" value="4" min="1" max="24"></div></div><div class="dimtext" style="margin-top:6px">Dates are generated, then each one can be edited on its own.</div>`;}
+  else{h+=`<label>Date</label><input type="date" id="f-date" value="${i.date||''}">`;}
+  h+=`<label>Notes</label><textarea id="f-notes" placeholder="What this is, why, how it should go.">${esc(i.notes||'')}</textarea>`;
+  h+=`<div class="actions"><button class="btn primary" data-act="save">Save</button><button class="btn" data-act="${isNew?'back':'cancel'}" data-id="${i.id}">Cancel</button></div>`;
+  return h;
+}
+function viewNew(p){
+  const y=p.year,m=p.month;let start=p.idea?new Date(y,0,1):new Date(y,m,1),end=p.idea?new Date(y,11,31):new Date(y,m+1,0);if(p.start){start=pD(p.start);end=pD(p.end);}
+  const r0=p.ringId?ringById(p.ringId):null;const r=r0&&r0.type!=='mood'?r0:null;
+  let h=backBtn()+`<h3>${p.label?esc(p.label):p.idea?esc(ideaById(p.idea).title)+' · '+y:MON[m]+' '+y}</h3><div class="dimtext">${p.hint||(p.idea?'Which kind of thing is it? Dates default to the whole year; narrow them in the form.':'What goes here? Dates default to '+fmtY(start)+' to '+fmtY(end)+'; change them in the form.')}</div>`;
+  if(r){const b=branchOf(r);h+=`<div class="dimtext" style="margin:8px 0"><span class="dot" style="background:${r.hue};vertical-align:middle"></span> ${esc(r.name)}${b?' · '+esc(b.name):''}</div>`;}
+  else{const d=defaultRing();if(!d)return h+`<div class="flag">Add a ring first.</div>`;h+=`<label>Ring</label><select id="n-ring">${ringOptions(d.id)}</select>`;}
+  h+=`<div class="kinds">`;
+  h+=`<button class="btn" data-new="block">Block<small>a focus over a date range</small></button>`;
+  h+=`<button class="btn" data-new="event">Event<small>one date, a trip or a comp</small></button>`;
+  h+=`<button class="btn" data-new="goal">Goal<small>weekly thing to tick off</small></button>`;
+  h+=`<button class="btn" data-new="checkin">Check-ins<small>repeating dates on a ring</small></button></div>`;
+  h+=`<input type="hidden" id="n-start" value="${fD(start)}"><input type="hidden" id="n-end" value="${fD(end)}">`;
+  return h;
+}
+function formRing(r,isNew){
+  let h=backBtn()+`<h3>${isNew?'New ring':'Ring'}</h3>`;
+  h+=`<label>Name</label><input type="text" id="r-name" value="${esc(r.name)}" placeholder="Location">`;
+  h+=`<label>What kind of ring</label><select id="r-type"><option value="focus" ${r.type!=='mood'?'selected':''}>Focus: blocks, events, check-ins, goals</option><option value="mood" ${r.type==='mood'?'selected':''}>Mood data from a CSV</option></select>`;
+  const custom=r.hue&&!HUES.includes(r.hue);
+  h+=`<label>Colour</label><div class="swatches">${HUES.map(c=>`<span class="sw ${c===r.hue?'on':''}" data-hue="${c}" style="background:${c}"></span>`).join('')}${custom?`<span class="sw on" data-hue="${r.hue}" data-custom="1" style="background:${r.hue}"></span>`:''}<input type="color" id="r-custom" value="${r.hue||HUES[0]}" title="Any other colour"></div>`;
+  h+=isNew?`<label>Notes</label><textarea id="r-notes" placeholder="Notes to yourself about this ring."></textarea>`:ringNotes(r);
+  if(!isNew)h+=`<div class="actions"><button class="btn sm" data-act="up" data-id="${r.id}">Move out</button><button class="btn sm" data-act="down" data-id="${r.id}">Move in</button></div>`;
+  h+=`<div class="actions"><button class="btn primary" data-act="savering">Save</button><button class="btn" data-act="back">Cancel</button>${!isNew&&r.type!=='mood'?`<button class="btn danger" data-act="delring" data-id="${r.id}">Delete ring</button>`:''}</div>`;
+  if(r.type==='mood')h+=`<div class="actions"><button class="btn" data-act="moodpanel">Mood data</button></div>`;
+  if(!isNew&&r.type!=='mood'){
+    h+=`<h2>Sub-rings, outside to inside</h2>`;
+    (r.levels||[]).forEach((l,k)=>{const n=S.items.filter(i=>i.ringId===r.id&&(i.levelId||null)===l.id).length;h+=`<div class="row"><input type="color" data-lcolor="${l.id}" value="${l.hue}"><input type="text" data-lname="${l.id}" value="${esc(l.name)}" placeholder="Sub-ring ${k+1}" style="flex:1;border:none;background:transparent;padding:2px 4px"><span class="meta">${n}</span><button class="icon" data-act="unifylevel" data-id="${l.id}" data-ring-id="${r.id}" title="Make every block in this sub-ring this colour">unify</button><button class="icon" data-act="levelup" data-id="${l.id}" data-ring-id="${r.id}" title="Move out">&#8593;</button><button class="icon" data-act="leveldown" data-id="${l.id}" data-ring-id="${r.id}" title="Move in">&#8595;</button><button class="icon" data-act="dellevel" data-id="${l.id}" data-ring-id="${r.id}" title="Remove sub-ring">&times;</button></div>`;});
+    h+=`<div class="row ghost" data-act="addlevel" data-id="${r.id}">+ add sub-ring</div>`;
+    h+=`<div class="dimtext" style="margin:4px 0 10px">${(r.levels||[]).length?'Blocks and goals take their sub-ring\'s colour unless given their own. Overlaps stack inside the sub-ring.':'No sub-rings yet: the whole ring is one band in the ring colour. Add two or more to split it, outside to inside.'}</div>`;
+    h+=`<h2>Branches</h2>`;
+    h+=`<div class="row ${!r.activeBranch?'':'clickable'}" data-branch="" data-ring-id="${r.id}"><span class="name">main</span><span class="meta">${!r.activeBranch?'showing':''}</span></div>`;
+    (r.branches||[]).forEach(b=>{const n=S.items.filter(i=>i.ringId===r.id&&i.branchId===b.id).length;h+=`<div class="row clickable" data-branch="${b.id}" data-ring-id="${r.id}"><span class="name">${esc(b.name)}</span><span class="meta">${n} items${r.activeBranch===b.id?' · showing':''}</span><button class="icon" data-act="merge" data-id="${b.id}" data-ring-id="${r.id}" title="Merge into main (replaces main)">&#8593; merge</button><button class="icon" data-act="delbranch" data-id="${b.id}" data-ring-id="${r.id}" title="Delete branch">&times;</button></div>`;});
+    h+=`<div class="row ghost" data-act="branchform" data-id="${r.id}">+ branch this ring</div>`;
+  }
+  return h;
+}
+function viewBranch(r){
+  let h=backBtn()+`<h3>Branch ${esc(r.name)}</h3><div class="dimtext">A branch is a what-if copy of this ring. Main stays as it is. Work on the branch, then merge it into main or delete it.</div>`;
+  h+=`<label>Branch name</label><input type="text" id="b-name" placeholder="Marathon">`;
+  h+=`<div class="actions"><button class="btn primary" data-act="newbranch" data-id="${r.id}">Create branch</button><button class="btn" data-act="back">Cancel</button></div>`;
+  return h;
+}
+const ideaById=id=>(S.ideas||[]).find(i=>i.id===id);
+const trayById=id=>(S.tray||[]).find(t=>t.id===id);
+function trayRows(list,showSeason){if(!list.length)return '';return list.map(t=>{const r=t.ringId?ringById(t.ringId):null;return `<div class="row clickable tray" draggable="true" data-tray="${t.id}" title="Drag onto the wheel to place it as an event, or click to place it"><span class="dot" style="background:${r?r.hue:'var(--line2)'}"></span><span class="name">${esc(t.title)}</span><span class="meta">${showSeason&&t.seasonLabel?esc(t.seasonLabel):r?esc(r.name):''}</span><button class="icon" data-act="deltray" data-id="${t.id}" title="Remove">&times;</button></div>`;}).join('');}
+function trayAdd(seasonKey,seasonLabel){return `<div class="trayadd"><input type="text" data-tray-title="${seasonKey||''}" data-season-label="${esc(seasonLabel||'')}" placeholder="Something to schedule, like visit mom"><select data-tray-ring="${seasonKey||''}"><option value="">any ring</option>${focusRings().map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><button class="btn sm" data-act="addtray" data-id="${seasonKey||''}">Add</button></div>`;}
+function viewHorizon(){
+  const t=W.t;const ideas=(S.ideas||[]).filter(i=>i.status!=='dropped');
+  const years=[...new Set(ideas.map(i=>i.year))].sort();
+  let h=backBtn()+`<h3>Horizon</h3><div class="dimtext">Ideas for years beyond the wheel. Nothing here is a commitment. When a year gets close you are asked to decide on each one.</div>`;
+  years.forEach(y=>{
+    const due=y<=t.getFullYear()||(y===t.getFullYear()+1&&t.getMonth()>=9);
+    h+=`<h2>${y}${due?' <span style="color:var(--accent)">· decide now</span>':''}</h2>`;
+    ideas.filter(i=>i.year===y).forEach(i=>{const r=i.ringId?ringById(i.ringId):null;h+=`<div class="row clickable" data-idea="${i.id}">${r?`<span class="dot" style="background:${r.hue}"></span>`:'<span class="dot" style="background:var(--line2)"></span>'}<span class="name" style="${i.status==='decided'?'color:var(--dim);text-decoration:line-through':''}">${esc(i.title)}</span><span class="meta">${i.status==='decided'?'on the wheel':r?esc(r.name):''}</span></div>`;});
+  });
+  if(!years.length)h+=`<div class="dimtext" style="margin:8px 0">Nothing on the horizon yet.</div>`;
+  const yDefault=panel.year||t.getFullYear()+2;
+  h+=`<h2>Add an idea</h2><label>Year</label><input type="number" id="i-year" value="${yDefault}" min="${t.getFullYear()}" max="2100"><label>Idea</label><input type="text" id="i-title" placeholder="Run a marathon">`;
+  h+=`<label>Ring (optional)</label><select id="i-ring"><option value="">none yet</option>${focusRings().map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select>`;
+  h+=`<div class="actions"><button class="btn primary" data-act="addidea">Add to horizon</button></div>`;
+  return h;
+}
+function viewIdea(id){
+  const i=ideaById(id);if(!i)return viewHorizon();const r=i.ringId?ringById(i.ringId):null;
+  let h=`<div class="actions" style="margin-top:0;margin-bottom:10px"><button class="btn sm" data-act="horizon">&larr; Horizon</button></div>`;
+  h+=`<div class="dimtext">${r?`<span class="dot" style="background:${r.hue};vertical-align:middle"></span> ${esc(r.name)} &middot; `:''}idea for ${i.year}${i.status==='decided'?' &middot; on the wheel':''}</div><h3>${esc(i.title)}</h3>`;
+  h+=`<div class="two"><div><label>Year</label><input type="number" id="i-year" value="${i.year}" min="2020" max="2100"></div><div><label>Ring</label><select id="i-ring"><option value="">none yet</option>${focusRings().map(x=>`<option value="${x.id}" ${x.id===i.ringId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>`;
+  h+=`<label>Notes <span id="notes-state" class="dimtext"></span></label><textarea id="live-notes" data-idea-notes="${i.id}" placeholder="Why this, what it would take, what it would cost.">${esc(i.notes||'')}</textarea>`;
+  h+=`<div class="actions">`;
+  if(i.status!=='decided')h+=`<button class="btn primary" data-act="ideawheel" data-id="${i.id}">Put it on the wheel</button><button class="btn" data-act="idealater" data-id="${i.id}">Next year instead</button><button class="btn" data-act="ideadrop" data-id="${i.id}">Drop it</button>`;
+  h+=`<button class="btn danger" data-act="ideadel" data-id="${i.id}">Delete</button></div>`;
+  return h;
+}
+function viewSettings(){
+  const years=new Set();S.items.forEach(i=>{const [s,e]=itemRange(i);years.add(s.getFullYear());years.add(e.getFullYear());});
+  let h=backBtn()+'<h3>Settings</h3>';
+  h+=`<label>Top of the wheel</label><select id="s-rot"><option value="jan" ${S.settings.rotation==='jan'?'selected':''}>January</option><option value="month" ${S.settings.rotation==='month'?'selected':''}>Current month</option></select>`;
+  h+=`<label>Fade window (days behind today kept on the wheel)</label><input type="number" id="s-fade" value="${S.settings.fadeDays}" min="0" max="180">`;
+  h+=`<label>View</label><select id="s-view"><option value="">Live, rolling year</option>${[...years].sort().map(y=>`<option value="${y}" ${S.settings.viewYear===y?'selected':''}>${y} (history)</option>`).join('')}</select>`;
+  h+=`<div class="actions"><button class="btn primary" data-act="savesettings">Apply</button></div>`;
+  h+=`<h2>Data</h2><div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">Back up now</button><button class="btn" data-act="import">Import JSON</button><button class="btn" data-act="pasteview">Paste JSON</button><button class="btn" data-act="moodpanel">Mood CSV</button></div>`;
+  h+=`<div class="dimtext" style="margin-top:8px">Everything saves automatically in this browser. Export now and then as a backup; the JSON is the whole wheel.</div>`;
+  h+=`<div class="actions"><button class="btn danger" data-act="empty">Empty the wheel</button></div><div class="dimtext" style="margin-top:6px">Empty keeps your rings, ring notes and season notes; everything else goes.</div>`;
+  return h;
+}
+function viewMood(){
+  let h=backBtn()+'<h3>Mood ring</h3>';
+  h+=`<div class="muted">${S.mood&&S.mood.length?`${S.mood.length} days, ${S.mood[0].date} to ${S.mood[S.mood.length-1].date}${S.moodSample?' (sample data)':''}`:'No data yet.'}</div>`;
+  if((S.moodMetrics||[]).length){h+='<h2>Bands, outside to inside</h2>';S.moodMetrics.forEach((m,k)=>{h+=`<div class="row"><span class="name">${esc(m.label)}</span><label style="margin:0 0 0 auto;font-size:12px"><input type="checkbox" data-moodgood="${m.key}" ${m.good==='high'?'checked':''}> high is good</label><label style="margin:0 0 0 8px;font-size:12px"><input type="checkbox" data-moodblank="${m.key}" ${(m.blank==='good'||(m.blank===undefined&&m.good==='low'))?'checked':''}> blank is good</label><button class="icon" data-act="moodup" data-id="${m.key}" title="Move out">&#8593;</button><button class="icon" data-act="mooddown" data-id="${m.key}" title="Move in">&#8595;</button><button class="icon" data-act="mooddrop" data-id="${m.key}" title="Remove band">&times;</button></div>`;});}
+  h+=`<div class="dimtext" style="margin:8px 0">One wedge per day on the outside of the wheel, lighter is better. Import a CSV with a date column and one numeric column per band (header row names the bands). Shows the last twelve months.</div>`;
+  h+=`<div class="actions"><button class="btn primary" data-act="importcsv">Import CSV</button>${S.mood&&S.mood.length?`<button class="btn danger" data-act="clearmood">Clear</button>`:''}</div>`;
+  return h;
+}
+
+function bindTray(root){
+  root.querySelectorAll('[data-act=addtray]').forEach(b=>b.onclick=()=>act('addtray',b.dataset.id,{target:b}));
+  root.querySelectorAll('[data-tray-title]').forEach(inp=>inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();act('addtray',inp.dataset.trayTitle,{target:inp});}});
+  root.querySelectorAll('[data-act=deltray]').forEach(b=>b.onclick=e=>{e.stopPropagation();act('deltray',b.dataset.id,e);});
+  root.querySelectorAll('.row[data-tray]').forEach(row=>{
+    row.onclick=e=>{if(e.target.closest('[data-act]'))return;act('placetray',row.dataset.tray);};
+    row.ondragstart=e=>{dragTray=row.dataset.tray;e.dataTransfer.setData('text/plain','tray:'+row.dataset.tray);e.dataTransfer.effectAllowed='move';};
+    row.ondragend=()=>{dragTray=null;const pv=document.getElementById('dropline');if(pv)pv.remove();};
+  });
+}
+function bindRight(Rt){
+  bindTray(Rt);
+  Rt.querySelectorAll('[data-act]').forEach(b=>b.onclick=e=>act(b.dataset.act,b.dataset.id,e));
+  Rt.querySelectorAll('.row[data-ring]').forEach(row=>{row.onclick=e=>{if(e.target.closest('[data-act]'))return;panel={mode:'ring',ring:ringById(row.dataset.ring)};renderRight();};
+    row.ondragstart=e=>{dragRing=row.dataset.ring;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','ring:'+dragRing);};
+    row.ondragover=e=>{if(!dragRing||dragRing===row.dataset.ring)return;e.preventDefault();row.classList.add('dropbefore');};
+    row.ondragleave=()=>row.classList.remove('dropbefore');
+    row.ondrop=e=>{e.preventDefault();row.classList.remove('dropbefore');if(!dragRing||dragRing===row.dataset.ring)return;const list=allRings().filter(r=>r.id!==dragRing);const at=list.findIndex(r=>r.id===row.dataset.ring);list.splice(at,0,ringById(dragRing));list.forEach((r,k)=>r.order=k);dragRing=null;save();render();};
+    row.ondragend=()=>{dragRing=null;Rt.querySelectorAll('.dropbefore').forEach(x=>x.classList.remove('dropbefore'));};});
+  Rt.querySelectorAll('[data-item]').forEach(d=>d.onclick=()=>{const from=panel.mode==='item'?{mode:'item',id:panel.id}:undefined;panel={mode:'item',id:d.dataset.item,from};renderRight();});
+  Rt.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{const k=b.dataset.new;const start=$('#n-start').value,end=$('#n-end').value;const sel=$('#n-ring');const ringPick=sel?sel.value:panel.ringId;if(!ringPick||!ringById(ringPick)){alert('Add a ring first.');return;}const idea=panel.idea?ideaById(panel.idea):null;const tray=panel.tray?trayById(panel.tray):null;const src=idea||tray;const it={id:uid(),ringId:ringPick,levelId:activeLevel(ringById(ringPick)).id,branchId:(ringById(ringPick)||{}).activeBranch||null,kind:k,title:src?src.title:'',notes:src?src.notes||'':'',shade:0,fromIdea:idea?idea.id:undefined,fromTray:tray?tray.id:undefined};if(k==='block'||k==='goal'){it.start=start;it.end=end;if(k==='goal')it.done=[];}else it.date=start;panel={mode:'edit',item:it,isNew:true,from:panel};renderRight();});
+  Rt.querySelectorAll('.sw[data-shade]').forEach(s=>s.onclick=()=>{Rt.querySelectorAll('.sw[data-shade]').forEach(x=>x.classList.remove('on'));s.classList.add('on');if(panel.mode==='item'){const i=byId(panel.id);if(i){i.shade=+s.dataset.shade;save();if(S.settings.mode!=='seasons')renderWheel();}}});
+  if(panel.mode==='item'){const i=byId(panel.id);if(i){
+    const redraw=()=>{if(S.settings.mode==='seasons')renderSeasons();else renderWheel();};
+    const lt=$('#live-title');let tt;lt.oninput=()=>{i.title=lt.value;clearTimeout(tt);tt=setTimeout(()=>{save();redraw();},300);};
+    const lr=$('#live-ring');lr.onchange=()=>{i.ringId=lr.value;i.levelId=null;i.branchId=(ringById(lr.value)||{}).activeBranch||null;save();redraw();renderLeft();renderRight();};
+    const ll=$('#live-level');if(ll)ll.onchange=()=>{i.levelId=ll.value||null;save();redraw();renderRight();};
+    const lc=$('#live-color');if(lc){let ct;lc.oninput=()=>{i.color=lc.value;clearTimeout(ct);ct=setTimeout(()=>{save();redraw();},150);};lc.onchange=()=>{save();redraw();renderRight();};}
+    const ld=$('#live-date');if(ld)ld.onchange=()=>{if(!ld.value)return;i.date=ld.value;save();redraw();renderLeft();renderRight();};
+    const ls=$('#live-start'),le=$('#live-end');
+    if(ls){chainDates(ls,le,()=>{i.start=ls.value;i.end=le.value;save();redraw();});
+      le.onchange=()=>{if(!le.value)return;i.end=le.value;if(i.end<i.start){i.start=i.end;ls.value=i.start;}save();redraw();renderLeft();renderRight();};}
+  }}
+  const fs_=$('#f-start'),fe_=$('#f-end');if(fs_&&fe_)chainDates(fs_,fe_);
+  Rt.querySelectorAll('.sw[data-hue]').forEach(s=>s.onclick=()=>{Rt.querySelectorAll('.sw[data-hue]').forEach(x=>x.classList.remove('on'));s.classList.add('on');});
+  Rt.querySelectorAll('[data-lname]').forEach(inp=>{let lt_;inp.oninput=()=>{const r=panel.ring;const l=r.levels.find(x=>x.id===inp.dataset.lname);l.name=inp.value;clearTimeout(lt_);lt_=setTimeout(save,300);};});
+  Rt.querySelectorAll('[data-lcolor]').forEach(inp=>{inp.oninput=()=>{const r=panel.ring;const l=r.levels.find(x=>x.id===inp.dataset.lcolor);l.hue=inp.value;save();if(S.settings.mode!=='seasons')renderWheel();};});
+  const rc=$('#r-custom');if(rc)rc.oninput=()=>{let sw=Rt.querySelector('.sw[data-custom]');if(!sw){sw=document.createElement('span');sw.className='sw';sw.dataset.custom='1';rc.parentNode.insertBefore(sw,rc);}sw.dataset.hue=rc.value;sw.style.background=rc.value;Rt.querySelectorAll('.sw[data-hue]').forEach(x=>x.classList.remove('on'));sw.classList.add('on');};
+  const fr=$('#f-ring');if(fr)fr.onchange=()=>{const it=panel.item;it.ringId=fr.value;it.levelId=null;it.title=$('#f-title').value;it.notes=$('#f-notes').value;const fs=$('#f-start'),fe=$('#f-end'),fd=$('#f-date');if(fs)it.start=fs.value;if(fe)it.end=fe.value;if(fd)it.date=fd.value;renderRight();};
+  const fc=$('#f-color');if(fc&&panel.mode==='edit'){fc.oninput=()=>{panel.item.color=fc.value;};}
+  Rt.querySelectorAll('[data-idea]').forEach(d=>d.onclick=()=>{panel={mode:'idea',id:d.dataset.idea};renderRight();});
+  Rt.querySelectorAll('[data-moodgood]').forEach(cb=>cb.onchange=()=>{const m=S.moodMetrics.find(x=>x.key===cb.dataset.moodgood);m.good=cb.checked?'high':'low';save();if(S.settings.mode!=='seasons')renderWheel();});
+  Rt.querySelectorAll('[data-moodblank]').forEach(cb=>cb.onchange=()=>{const m=S.moodMetrics.find(x=>x.key===cb.dataset.moodblank);m.blank=cb.checked?'good':'blank';save();if(S.settings.mode!=='seasons')renderWheel();});
+  if(panel.mode==='idea'){const i=ideaById(panel.id);const yi=$('#i-year'),ri=$('#i-ring');if(yi)yi.onchange=()=>{i.year=+yi.value||i.year;save();renderLeft();};if(ri)ri.onchange=()=>{i.ringId=ri.value||null;save();};}
+  const ln=$('#live-notes');if(ln){let timer;ln.oninput=()=>{const i=ln.dataset.ideaNotes?ideaById(ln.dataset.ideaNotes):ln.dataset.ringNotes?ringById(ln.dataset.ringNotes):byId(ln.dataset.id);if(!i)return;i.notes=ln.value;$('#notes-state').textContent='saving';clearTimeout(timer);timer=setTimeout(()=>{save();$('#notes-state').textContent='saved';},400);};ln.style.minHeight='180px';}
+  Rt.querySelectorAll('.row[data-branch]').forEach(row=>row.onclick=e=>{if(e.target.closest('[data-act]'))return;const r=ringById(row.dataset.ringId);r.activeBranch=row.dataset.branch||null;S.settings.mode='ring';S.settings.ringId=r.id;save();render();panel={mode:'ring',ring:r};renderRight();});
+}
+
+function act(a,id,e){
+  const R_=$('#right');
+  if(a==='back'){panel=panel.from||{mode:'rings'};renderRight();}
+  else if(a==='cancel'){panel={mode:'item',id};renderRight();}
+  else if(a==='edit'){panel={mode:'edit',item:Object.assign({},byId(id)),isNew:false,from:panel};renderRight();}
+  else if(a==='goal'){openGoal(id);}
+  else if(a==='clearcolor'){if(panel.mode==='edit'){delete panel.item.color;renderRight();return;}const i=byId(id);if(i){delete i.color;save();render();panel={mode:'item',id,from:panel.from};renderRight();}}
+  else if(a==='addnear'){const i=byId(id);const r=ringById(i.ringId);const [s0,e0]=itemRange(i);panel={mode:'new',ringId:i.ringId,start:fD(s0),end:fD(e0),label:'Add to '+r.name,hint:'Dates default to '+i.title+'. Change them in the form.',from:panel};renderRight();}
+  else if(a==='del'){S.items=S.items.filter(x=>x.id!==id);save();panel={mode:'rings'};render();}
+  else if(a==='delseries'){const i=byId(id);const n=S.items.filter(x=>x.series===i.series).length;if(!confirm(`Delete all ${n} check-ins in this series?`))return;S.items=S.items.filter(x=>x.series!==i.series);save();panel={mode:'rings'};render();}
+  else if(a==='copyfwd'){const i=byId(id);const c=Object.assign({},i,{id:uid(),done:i.kind==='goal'?[]:undefined});const plus=s=>{const d=pD(s);return fD(new Date(d.getFullYear()+1,d.getMonth(),d.getDate()));};if(c.date)c.date=plus(c.date);if(c.start){c.start=plus(c.start);c.end=plus(c.end);}S.items.push(c);save();panel={mode:'item',id:c.id};render();}
+  else if(a==='save'){
+    const it=panel.item;it.ringId=$('#f-ring').value;it.branchId=(ringById(it.ringId)||{}).activeBranch||null;it.title=$('#f-title').value.trim();it.notes=$('#f-notes').value;
+    if(!it.title){alert('Give it a title.');return;}
+    const sel=R_.querySelector('.sw[data-shade].on');if(sel)it.shade=+sel.dataset.shade;const fl=$('#f-level');if(fl)it.levelId=fl.value||null;
+    if(it.kind==='block'||it.kind==='goal'){it.start=$('#f-start').value;it.end=$('#f-end').value;if(!it.start||!it.end){alert('Start and end dates are needed.');return;}if(it.end<it.start){const t=it.start;it.start=it.end;it.end=t;}}
+    else{it.date=$('#f-date').value;if(!it.date){alert('A date is needed.');return;}}
+    if(it.fromIdea){const idea=ideaById(it.fromIdea);if(idea)idea.status='decided';delete it.fromIdea;}
+    if(it.fromTray){S.tray=(S.tray||[]).filter(t=>t.id!==it.fromTray);delete it.fromTray;}
+    if(it.kind==='checkin'&&panel.isNew){const every=+$('#f-every').value||3,count=+$('#f-count').value||1;const ser=uid();let d=pD(it.date);let firstId=null;for(let k=0;k<count;k++){const ci=Object.assign({},it,{id:uid(),date:fD(d),series:ser});if(!firstId)firstId=ci.id;S.items.push(ci);d=addM(d,every);}save();panel={mode:'item',id:firstId};render();return;}
+    const idx=S.items.findIndex(x=>x.id===it.id);if(idx<0)S.items.push(it);else S.items[idx]=it;
+    save();panel={mode:'item',id:it.id};render();
+  }
+  else if(a==='eye'){const r=ringById(id);r.visible=r.visible===false?true:false;save();render();}
+  else if(a==='addring'){panel={mode:'ring',ring:{id:uid(),name:'',hue:HUES[(allRings().length)%HUES.length],order:allRings().length,branches:[],activeBranch:null},isNew:true};renderRight();}
+  else if(a==='savering'){
+    const r=panel.ring;r.name=$('#r-name').value.trim()||'Ring';const sel=R_.querySelector('.sw[data-hue].on');if(sel)r.hue=sel.dataset.hue;
+    const ty=$('#r-type').value;if(ty==='mood')r.type='mood';else delete r.type;const rn=$('#r-notes');if(rn)r.notes=rn.value;
+    const wasNew=panel.isNew;if(wasNew){S.rings.push(r);fillRingSeasonDefaults(S,r);}
+    if(wasNew&&r.type!=='mood'){S.settings.mode='ring';S.settings.ringId=r.id;}
+    save();panel={mode:'rings'};render();
+  }
+  else if(a==='delring'){const r=ringById(id);const n=S.items.filter(i=>i.ringId===id).length;if(!confirm(`Delete ring "${r.name}" and its ${n} items?`))return;S.rings=S.rings.filter(x=>x.id!==id);S.items=S.items.filter(i=>i.ringId!==id);if(S.settings.ringId===id){S.settings.mode='all';S.settings.ringId=null;}save();panel={mode:'rings'};render();}
+  else if(a==='up'||a==='down'){const list=allRings();const i=list.findIndex(r=>r.id===id);const j=a==='up'?i-1:i+1;if(j<0||j>=list.length)return;const o=list[i].order;list[i].order=list[j].order;list[j].order=o;if(list[i].order===list[j].order){list.forEach((r,k)=>r.order=k);const t=list[i].order;list[i].order=list[j].order;list[j].order=t;}save();render();panel={mode:'ring',ring:ringById(id)};renderRight();}
+  else if(a==='horizon'){panel={mode:'horizon'};renderRight();}
+  else if(a==='addidea'){const title=($('#i-title').value||'').trim();if(!title){alert('Give the idea a name.');return;}const y=+$('#i-year').value||(W.t.getFullYear()+2);S.ideas=S.ideas||[];S.ideas.push({id:uid(),year:y,title,ringId:$('#i-ring').value||null,status:'open',notes:''});save();panel={mode:'horizon',year:y};renderLeft();renderRight();}
+  else if(a==='ideawheel'){const i=ideaById(id);panel={mode:'new',month:0,year:i.year,idea:i.id,ringId:i.ringId||null,from:panel};renderRight();}
+  else if(a==='idealater'){const i=ideaById(id);i.year+=1;save();renderLeft();panel={mode:'horizon',year:i.year};renderRight();}
+  else if(a==='ideadrop'){const i=ideaById(id);if(!confirm(`Drop "${i.title}"? It stays in the file as dropped but leaves the list.`))return;i.status='dropped';save();renderLeft();panel={mode:'horizon'};renderRight();}
+  else if(a==='ideadel'){S.ideas=S.ideas.filter(x=>x.id!==id);save();renderLeft();panel={mode:'horizon'};renderRight();}
+  else if(a==='addlevel'){const r=ringById(id);r.levels=r.levels||[];const first=r.levels.length===0;r.levels.push({id:uid(),name:first?'Focus':'',hue:first?r.hue:shade(r.hue,(r.levels.length)%6)});if(first){S.items.forEach(i=>{if(i.ringId===r.id&&(i.kind==='block'||i.kind==='goal'))i.levelId=r.levels[0].id;});}save();render();panel={mode:'ring',ring:r};renderRight();const last=R_.querySelectorAll('[data-lname]');if(last.length)last[last.length-1].focus();}
+  else if(a==='unifylevel'){const r=ringById(e.target.dataset.ringId);S.items.forEach(i=>{if(i.ringId===r.id&&(i.kind==='block'||i.kind==='goal')&&levelOf(r,i).id===id){i.shade=0;delete i.color;}});save();render();panel={mode:'ring',ring:r};renderRight();}
+  else if(a==='dellevel'){const r=ringById(e.target.dataset.ringId);r.levels=r.levels.filter(l=>l.id!==id);const fb=r.levels[0]?r.levels[0].id:null;S.items.forEach(i=>{if(i.ringId===r.id&&i.levelId===id)i.levelId=fb;});save();render();panel={mode:'ring',ring:r};renderRight();}
+  else if(a==='levelup'||a==='leveldown'){const r=ringById(e.target.dataset.ringId);const k=r.levels.findIndex(l=>l.id===id);const j=a==='levelup'?k-1:k+1;if(j<0||j>=r.levels.length)return;const t=r.levels[k];r.levels[k]=r.levels[j];r.levels[j]=t;save();render();panel={mode:'ring',ring:r};renderRight();}
+  else if(a==='addtray'){const key=id||'';const inp=document.querySelector(`[data-tray-title="${key}"]`);const sel=document.querySelector(`[data-tray-ring="${key}"]`);const title=(inp&&inp.value||'').trim();if(!title)return;S.tray=S.tray||[];S.tray.push({id:uid(),title,ringId:sel&&sel.value||null,notes:'',seasonKey:key||null,seasonLabel:inp.dataset.seasonLabel||''});save();if(S.settings.mode==='seasons')renderSeasons();renderRight();const again=document.querySelector(`[data-tray-title="${key}"]`);if(again)again.focus();}
+  else if(a==='deltray'){S.tray=(S.tray||[]).filter(t=>t.id!==id);save();if(S.settings.mode==='seasons')renderSeasons();renderRight();}
+  else if(a==='placetray'){const t=trayById(id);if(!t)return;const sea=t.seasonKey?seasonsAhead(4).find(x=>x.key===t.seasonKey):null;const st=sea?sea.start:new Date(W.t.getFullYear(),W.t.getMonth(),1);const en=sea?sea.end:new Date(W.t.getFullYear(),W.t.getMonth()+1,0);panel={mode:'new',tray:t.id,ringId:t.ringId||null,start:fD(st),end:fD(en),label:'Place: '+t.title,hint:'What does it become? Event for a single date, Block for a stretch. Dates default to '+(sea?sea.label:'this month')+'; set them in the form.'};renderRight();}
+  else if(a==='convert'){const i=byId(id);if(!i)return;if(i.kind==='event'){i.kind='block';i.start=i.date;i.end=fD(addD(pD(i.date),6));delete i.date;i.shade=i.shade||0;if(!i.levelId)i.levelId=activeLevel(ringById(i.ringId)).id;}else if(i.kind==='block'){i.kind='event';i.date=i.start;delete i.start;delete i.end;}save();render();panel={mode:'item',id,from:panel.from};renderRight();}
+  else if(a==='branchform'){panel={mode:'branch',ring:ringById(id),from:panel};renderRight();}
+  else if(a==='newbranch'){
+    const r=ringById(id);const name=($('#b-name').value||'').trim();if(!name){alert('Give the branch a name.');return;}
+    const b={id:uid(),name};r.branches=r.branches||[];r.branches.push(b);
+    // branch starts as a copy of whatever this ring is showing now
+    ringItems(r).forEach(i=>S.items.push(Object.assign({},i,{id:uid(),branchId:b.id,done:i.done?[...i.done]:undefined})));
+    r.activeBranch=b.id;S.settings.mode='ring';S.settings.ringId=r.id;save();render();panel={mode:'ring',ring:r};renderRight();
+  }
+  else if(a==='merge'){
+    const r=ringById(e.target.dataset.ringId);const b=r.branches.find(x=>x.id===id);const nMain=S.items.filter(i=>i.ringId===r.id&&!i.branchId).length;
+    if(!confirm(`Merge "${b.name}" into main ${r.name}? Main's ${nMain} items are replaced by the branch's. The branch is then gone.`))return;
+    S.items=S.items.filter(i=>!(i.ringId===r.id&&!i.branchId));S.items.forEach(i=>{if(i.ringId===r.id&&i.branchId===b.id)i.branchId=null;});
+    r.branches=r.branches.filter(x=>x.id!==b.id);r.activeBranch=null;save();render();panel={mode:'ring',ring:r};renderRight();
+  }
+  else if(a==='delbranch'){
+    const r=ringById(e.target.dataset.ringId);const b=r.branches.find(x=>x.id===id);const n=S.items.filter(i=>i.ringId===r.id&&i.branchId===b.id).length;
+    if(!confirm(`Delete branch "${b.name}" and its ${n} items? Main is untouched.`))return;
+    S.items=S.items.filter(i=>!(i.ringId===r.id&&i.branchId===b.id));r.branches=r.branches.filter(x=>x.id!==b.id);if(r.activeBranch===b.id)r.activeBranch=null;save();render();panel={mode:'ring',ring:r};renderRight();
+  }
+  else if(a==='savesettings'){S.settings.rotation=$('#s-rot').value;S.settings.fadeDays=Math.max(0,+$('#s-fade').value||0);const v=$('#s-view').value;S.settings.viewYear=v?+v:null;save();render();}
+  else if(a==='export'){
+    const name='year_wheel_'+fD(today())+'_'+new Date().toTimeString().slice(0,5).replace(':','')+'.json';const text=JSON.stringify(S);const sig=dataSig();
+    const done=()=>{S.lastExport=new Date().toISOString();S.lastExportSig=sig;save();renderHeader();};
+    let f=null;try{f=new File([text],name,{type:'application/json'});}catch(x){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).then(done).catch(x=>{if(x.name!=='AbortError')alert('Backup did not work: '+x.message);});}
+    else{const u=URL.createObjectURL(new Blob([text],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),4000);done();}
+  }
+  else if(a==='pasteview'){panel={mode:'paste',from:panel};renderRight();}
+  else if(a==='pastego'){importText($('#paste-json').value);}
+  else if(a==='import'){$('#fileJson').click();}
+  else if(a==='empty'){if(!confirm('Empty the wheel? All blocks, events, check-ins, goals, branches, horizon ideas and mood data are removed. Rings and season notes stay.'))return;emptyData(S);save();panel={mode:'rings'};render();}
+  else if(a==='reset'){if(!confirm('Replace everything with the sample data?'))return;{const d=seed();d.cleared=true;S=migrate(d);}save();panel={mode:'rings'};render();}
+  else if(a==='moodpanel'){panel={mode:'mood'};renderRight();}
+  else if(a==='importcsv'){$('#fileCsv').click();}
+  else if(a==='moodup'||a==='mooddown'){const M=S.moodMetrics;const k=M.findIndex(m=>m.key===id);const j=a==='moodup'?k-1:k+1;if(j<0||j>=M.length)return;const t=M[k];M[k]=M[j];M[j]=t;save();render();panel={mode:'mood'};renderRight();}
+  else if(a==='mooddrop'){S.moodMetrics=S.moodMetrics.filter(m=>m.key!==id);save();render();panel={mode:'mood'};renderRight();}
+  else if(a==='clearmood'){if(!confirm('Clear mood data?'))return;S.mood=[];S.moodMetrics=[];S.moodSample=false;save();render();}
+}
+
+function importText(t){let d;try{d=JSON.parse(t);if(!Array.isArray(d.rings)||!Array.isArray(d.items))throw 0;}catch(x){alert('That is not a year wheel export.');return;}
+  if(S.items.length&&!confirm('Replace the '+S.items.length+' items on this phone with the '+d.items.length+' items in this file?'))return;
+  S=migrate(d);S.lastExportSig=dataSig();save();panel={mode:'rings'};render();alert('Imported '+S.items.length+' items.');}
+$('#fileJson').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>importText(rd.result);rd.readAsText(f);e.target.value='';};
+$('#fileCsv').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const res=parseCsv(rd.result);if(!res){alert('No date column with numeric columns found.');return;}S.mood=res.rows;S.moodMetrics=res.metrics;S.moodSource='manual';S.moodSample=false;save();render();panel={mode:'mood'};renderRight();};rd.readAsText(f);e.target.value='';};
+function parseCsv(text){
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(lines.length<2)return null;
+  const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')&&!lines[0].includes(',')?';':',';
+  const cells=lines.map(l=>l.split(sep).map(c=>c.replace(/^"|"$/g,'').trim()));
+  const toDate=x=>{let m=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;m=x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return `${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;const d=new Date(x);return isNaN(d)?null:fD(d);};
+  const header=cells[0];const hasHeader=!toDate(header[0])&&!header.some(c=>c!==''&&!isNaN(parseFloat(c))&&toDate(c));
+  const body=hasHeader?cells.slice(1):cells;const probe=body[0];
+  const dc=probe.findIndex(c=>toDate(c));if(dc<0)return null;
+  const metrics=[];probe.forEach((c,i)=>{if(i===dc)return;const name=hasHeader?(header[i]||('col'+i)):(i===1?'mood':'col'+i);const key=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||('col'+i);metrics.push({col:i,key,label:name.replace(/_/g,' ').replace(/^\w/,ch=>ch.toUpperCase()),good:/mood/i.test(name)?'high':'low'});});
+  const rows=[];body.forEach(r=>{const d=toDate(r[dc]||'');if(!d)return;const v={};let any=false;metrics.forEach(m=>{const x=parseFloat(r[m.col]);if(!isNaN(x)){v[m.key]=x;any=true;}});if(any)rows.push({date:d,v});});
+  const used=metrics.filter(m=>rows.some(r=>r.v[m.key]!==undefined)).map(({key,label,good})=>({key,label,good}));
+  return rows.length&&used.length?{rows:rows.sort((p,q)=>p.date<q.date?-1:1),metrics:used}:null;
+}
+
+/* ---------- wheel interaction ---------- */
+const tip=$('#tip');
+const wheel=$('#wheel');
+wheel.addEventListener('mousemove',e=>{
+  const t=e.target;let h='';
+  const id=t.dataset.id;const mo=t.dataset.month;const mk=t.dataset.mood;
+  if(id){const i=byId(id);if(i){const r=ringById(i.ringId);const lv=(i.kind==='block'||i.kind==='goal')?levelOf(r,i):null;h=`<b>${esc(i.title)}</b><span class="dimtext">${esc(r.name)}${lv&&lv.name?' &middot; '+esc(lv.name):''} &middot; ${i.kind==='event'||i.kind==='checkin'?fmtY(pD(i.date)):fmtY(pD(i.start))+' to '+fmtY(pD(i.end))}</span>`;if(i.kind==='goal'){const w=t.dataset.week;h+=`<span class="dimtext">${goalDone(i)} of ${goalWeeks(i)} weeks${w!==undefined?` &middot; week ${+w+1}`:''}</span>`;}}}
+  else if(mo!==undefined){h=`${MON[+mo]} ${t.dataset.year}<span class="dimtext">click to zoom in · shift-click adds a deadline · drag adds a block</span>`;}
+  else if(mk){if(mk==='none')h='Mood ring<span class="dimtext">no data, import a CSV in Settings</span>';else{const row=(S.mood||[]).find(x=>x.date===mk);const mm=moodModel();const span=t.dataset.span;if(span){const d0=pD(mk),d1=pD(span);const avg=f=>{let s=0,n=0;for(let x=new Date(d0);x<=d1;x=addD(x,1)){const v=f(x);if(v!==null&&v!==undefined){s+=v;n++;}}return n?Math.round(s/n*10)/10:null;};const ixa=avg(x=>mm.index(x));const dl=t.dataset.delta;h=`Week of ${fmtY(d0)}${dl!==undefined&&dl!==''?' &middot; '+(+dl>=0?'+':'')+dl+' '+baseLabel():''}${ixa!==null?' &middot; index '+Math.round(ixa):''}`+(S.moodMetrics||[]).map(m=>{const a=avg(x=>{const r=mm.byDate[fD(x)];return r&&r[m.key]!==undefined&&r[m.key]!==''?+r[m.key]:(m.good==='low'?0:null);});return `<span class="dimtext">${esc(m.label)}: ${a===null?'-':a} avg</span>`;}).join('');}else{const ix=mm.index(pD(mk));const dl=t.dataset.delta;h=`${fmtY(pD(mk))}${dl!==undefined&&dl!==''?' &middot; '+(+dl>=0?'+':'')+dl+' '+baseLabel():''}${ix!==null?' &middot; index '+ix:''}`+(S.moodMetrics||[]).map(m=>`<span class="dimtext">${esc(m.label)}: ${row&&row.v[m.key]!==undefined&&row.v[m.key]!==''?row.v[m.key]:(m.good==='low'?'none':'-')}</span>`).join('');}}}
+  if(!h){tip.style.display='none';return;}
+  tip.innerHTML=h;tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+12)+'px';
+});
+wheel.addEventListener('mouseleave',()=>tip.style.display='none');
+function svgPoint(e){const bb=wheel.getBoundingClientRect();return [(e.clientX-bb.left)*1000/bb.width,(e.clientY-bb.top)*1000/bb.height];}
+function angleAt(x,y){return norm(Math.atan2(x-C,C-y)*180/Math.PI);}
+function dateAtAngle(a){const a0=norm(a-ROT);let y=W.ws.getFullYear();let d=new Date(y,0,1+Math.round(a0/360*diy(y)));y=slotYear(d.getMonth());d=new Date(y,0,1+Math.round(a0/360*diy(y)));return d;}
+function ringAt(x,y){const dist=Math.hypot(x-C,y-C);const rs=drawnRings(),lay=layoutRings(rs);return rs.find(r=>r.type!=='mood'&&dist>=lay[r.id].r0&&dist<=lay[r.id].r1)||null;}
+let suppressClick=false,drag=null,dragTray=null,resize=null,dragRing=null;
+function edgeAt(e){const t=e.target;if(!t.dataset||!t.dataset.id)return null;const i=byId(t.dataset.id);if(!i||i.kind!=='block')return null;const [x,y]=svgPoint(e);const a=angleAt(x,y);const d=(p,q)=>{let v=Math.abs(norm(p)-norm(q));return Math.min(v,360-v);};const aS=ang(pD(i.start)),aE=ang(addD(pD(i.end),1));if(d(a,aE)<=2.2)return {i,edge:'end'};if(d(a,aS)<=2.2)return {i,edge:'start'};return null;}
+function snapEdge(i,edge,date){const r=ringById(i.ringId);const sibs=ringItems(r).filter(x=>x.id!==i.id&&x.kind==='block'&&levelOf(r,x).id===levelOf(r,i).id);if(edge==='end'){for(const x of sibs){const xs=pD(x.start);const over=diffD(xs,date)+1;if(over>0&&over<=3&&xs>pD(i.start))return addD(xs,-1);}}else{for(const x of sibs){const xe=pD(x.end);const over=diffD(date,xe)+1;if(over>0&&over<=3&&xe<pD(i.end))return addD(xe,1);}}return date;}
+wheel.addEventListener('mousemove',e=>{if(drag||resize)return;const h=edgeAt(e);wheel.style.cursor=h?'ew-resize':'';});
+wheel.addEventListener('dragover',e=>{
+  if(!dragTray)return;e.preventDefault();e.dataTransfer.dropEffect='move';
+  const [x,y]=svgPoint(e);const a=angleAt(x,y);const [x0,y0]=pol(HOLE,a),[x1,y1]=pol(R+8,a);
+  let pv=document.getElementById('dropline');if(!pv)pv=el('line',{id:'dropline',class:'dropline'},wheel);
+  pv.setAttribute('x1',x0);pv.setAttribute('y1',y0);pv.setAttribute('x2',x1);pv.setAttribute('y2',y1);
+  tip.innerHTML=`<b>${esc((trayById(dragTray)||{}).title||'')}</b><span class="dimtext">${fmtY(dateAtAngle(a))}</span>`;tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+12)+'px';
+});
+wheel.addEventListener('dragleave',()=>{const pv=document.getElementById('dropline');if(pv)pv.remove();tip.style.display='none';});
+wheel.addEventListener('drop',e=>{
+  if(!dragTray)return;e.preventDefault();const t=trayById(dragTray);dragTray=null;const pv=document.getElementById('dropline');if(pv)pv.remove();tip.style.display='none';if(!t)return;
+  const [x,y]=svgPoint(e);const dist=Math.hypot(x-C,y-C);const r=(t.ringId&&ringById(t.ringId))||ringAt(x,y)||defaultRing();if(!r){alert('Add a ring first.');return;}
+  const it={id:uid(),ringId:r.id,branchId:r.activeBranch||null,kind:'event',title:t.title,notes:t.notes||'',shade:0,date:fD(dateAtAngle(angleAt(x,y)))};
+  S.items.push(it);S.tray=(S.tray||[]).filter(x=>x.id!==t.id);save();render();panel={mode:'item',id:it.id};renderRight();
+});
+wheel.addEventListener('mousedown',e=>{
+  if(e.button!==0||e.shiftKey||S.settings.mode==='seasons')return;
+  const h=edgeAt(e);if(h){resize={i:h.i,edge:h.edge,orig:{start:h.i.start,end:h.i.end},moved:false};tip.style.display='none';e.preventDefault();return;}
+  const [x,y]=svgPoint(e);const dist=Math.hypot(x-C,y-C);if(dist<HOLE||dist>R)return;
+  const r=ringAt(x,y);const lay=layoutRings(drawnRings());const lb=r?(r.levels&&r.levels.length?levelBands(r,lay[r.id]).find(x=>x.lv.id===activeLevel(r).id)||null:null):null;
+  drag={a0:angleAt(x,y),a1:null,ring:r,levelId:lb?lb.lv.id:null,r0:lb?lb.r0:(r?lay[r.id].r0:RING_IN),r1:lb?lb.r1:(r?lay[r.id].r1:ringOut()),x,y,moved:false};
+});
+window.addEventListener('mousemove',e=>{
+  if(resize){const [x,y]=svgPoint(e);const d=dateAtAngle(angleAt(x,y));const i=resize.i;resize.moved=true;
+    if(resize.edge==='end'){const nd=snapEdge(i,'end',d);i.end=fD(nd<pD(i.start)?pD(i.start):nd);}else{const nd=snapEdge(i,'start',d);i.start=fD(nd>pD(i.end)?pD(i.end):nd);}
+    renderWheel();tip.innerHTML=`<b>${esc(i.title)}</b><span class="dimtext">${fmtY(pD(i.start))} to ${fmtY(pD(i.end))}</span>`;tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+12)+'px';return;}
+  if(!drag)return;const [x,y]=svgPoint(e);
+  if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<8)return;
+  drag.moved=true;wheel.classList.add('dragging');tip.style.display='none';
+  let a1=angleAt(x,y);let a0=drag.a0;let sweep=norm(a1-a0);if(sweep>180){const t=a0;a0=a1;a1=t;sweep=norm(a1-a0);}
+  drag.s=a0;drag.e=a0+Math.max(sweep,0.5);
+  let pv=document.getElementById('dragprev');if(!pv)pv=el('path',{id:'dragprev'},wheel);
+  pv.setAttribute('d',ringPath(drag.r0,drag.r1,drag.s,drag.e));pv.setAttribute('fill',drag.ring?(levelsOf(drag.ring).find(l=>l.id===drag.levelId)||{}).hue||drag.ring.hue:'#d9a24a');
+});
+window.addEventListener('mouseup',e=>{
+  if(resize){const rz=resize;resize=null;tip.style.display='none';if(rz.moved){suppressClick=true;save();render();if(panel.mode==='item'&&panel.id===rz.i.id)renderRight();}return;}
+  if(!drag)return;const d=drag;drag=null;wheel.classList.remove('dragging');const pv=document.getElementById('dragprev');if(pv)pv.remove();
+  if(!d.moved)return;suppressClick=true;
+  const r=d.ring||defaultRing();if(!r){alert('Add a ring first.');return;}
+  let start=dateAtAngle(d.s),end=dateAtAngle(d.e);if(end<start)end=start;
+  panel={mode:'edit',item:{id:uid(),ringId:r.id,levelId:activeLevel(r).id,branchId:r.activeBranch||null,kind:'block',title:'',notes:'',shade:0,start:fD(start),end:fD(end)},isNew:true,from:{mode:'rings'}};renderRight();
+  const ft=$('#f-title');if(ft)ft.focus();
+});
+wheel.addEventListener('click',e=>{
+  if(suppressClick){suppressClick=false;return;}
+  const t=e.target;
+  if(e.shiftKey){const [x,y]=svgPoint(e);const dist=Math.hypot(x-C,y-C);if(dist>=HOLE&&dist<=R){const r=ringAt(x,y)||defaultRing();if(!r){alert('Add a ring first.');return;}const d=dateAtAngle(angleAt(x,y));panel={mode:'edit',item:{id:uid(),ringId:r.id,branchId:r.activeBranch||null,kind:'event',title:'',notes:'',shade:0,date:fD(d)},isNew:true,from:{mode:'rings'}};renderRight();return;}}
+  if(t.dataset.id){const i=byId(t.dataset.id);if(i&&i.kind==='goal'&&t.dataset.week!==undefined){openGoal(i.id);return;}panel={mode:'item',id:t.dataset.id};renderRight();return;}
+  if(t.dataset.month!==undefined){const [x,yy]=svgPoint(e);const hit=ringAt(x,yy);const cur=S.settings.mode==='ring'?ringById(S.settings.ringId):null;openMonth(+t.dataset.year,+t.dataset.month,hit?hit.id:(cur&&cur.type!=='mood'?cur.id:null));return;}
+  if(t.dataset.mood){panel={mode:'mood'};renderRight();}
+});
+$('#btnSettings').onclick=()=>{panel=panel.mode==='settings'?{mode:'rings'}:{mode:'settings'};renderRight();};
+$('#btnHorizon').onclick=()=>{panel=panel.mode==='horizon'?{mode:'rings'}:{mode:'horizon'};renderRight();};
+$('#btnAdd').onclick=()=>{const t=W.t;const cur=S.settings.mode==='ring'?ringById(S.settings.ringId):null;panel={mode:'new',ringId:cur&&cur.type!=='mood'?cur.id:null,start:fD(new Date(t.getFullYear(),t.getMonth(),1)),end:fD(new Date(t.getFullYear(),t.getMonth()+1,0)),label:'Add',hint:'Dates default to this month. Change them in the form.'};renderRight();};
+
+/* ---------- month card ---------- */
+let monthOpen=null;
+function openMonth(y,m,ringHint){monthOpen={y,m,ringHint:ringHint||null};$('#moverlay').classList.add('show');renderMonth();}
+function closeMonth(){monthOpen=null;$('#moverlay').classList.remove('show');}
+$('#moverlay').addEventListener('click',e=>{if(e.target.id==='moverlay')closeMonth();});
+function renderMonth(){
+  const {y,m,ringHint}=monthOpen;const start=new Date(y,m,1),end=new Date(y,m+1,0);const t=W.t;
+  const rings=allRings().filter(r=>r.type!=='mood'&&r.visible!==false);
+  let total=0;
+  let h=`<div class="mhead"><button class="nav" data-mnav="-1" title="Previous month">&#8249;</button><h3>${MON[m]} ${y}</h3><button class="nav" data-mnav="1" title="Next month">&#8250;</button><span class="dimtext" id="mcount"></span><span class="spacer"></span>${t>=start&&t<=end?'<span class="dimtext">this month</span>':''}<button class="nav" data-mclose="1" title="Close">&times;</button></div>`;
+  rings.forEach(r=>{
+    const items=ringItems(r).filter(i=>overlaps(i,start,end)).sort((a,b)=>itemRange(a)[0]-itemRange(b)[0]);
+    h+=`<div class="mring"><div class="rname"><span class="dot" style="background:${r.hue};margin-top:5px"></span>${esc(r.name)}</div><div>`;
+    if(!items.length)h+=`<div class="empty">nothing this month</div>`;
+    items.forEach(i=>{
+      total++;const [is,ie]=itemRange(i);const past=W.live&&ie<t;
+      if(i.kind==='block'){
+        const when=is<start&&ie>end?'all month':is<start?'until '+fmt(ie):ie>end?'from '+fmt(is):fmt(is)+' to '+fmt(ie);
+        h+=`<div class="mrow ${past?'past':''}" data-open="${i.id}"><span class="when">${esc(when)}</span><span>${esc(i.title)}</span>${i.notes?`<span class="note">${esc(i.notes.split('\n')[0])}</span>`:''}<span class="kind">block</span></div>`;
+      }else if(i.kind==='goal'){
+        const n=goalWeeks(i),done=new Set(i.done||[]);let wk='';let inMonth=0,ticked=0;
+        for(let w=0;w<n;w++){const [ws,we]=weekDates(i,w);if(we<start||ws>end)continue;inMonth++;if(done.has(w))ticked++;wk+=`<span class="wk ${done.has(w)?'on':''}" data-goal="${i.id}" data-week="${w}" title="Week of ${fmt(ws)}" style="${done.has(w)?'background:'+shade(r.hue,i.shade):''}"></span>`;}
+        h+=`<div class="mrow ${past?'past':''}" data-open="${i.id}"><span class="when">${ticked} of ${inMonth} weeks</span><span>${esc(i.title)}</span><span class="weeks">${wk}</span><span class="kind">goal</span></div>`;
+      }else{
+        h+=`<div class="mrow ${past?'past':''}" data-open="${i.id}"><span class="when">${fmt(is)}</span><span>${esc(i.title)}</span>${i.notes?`<span class="note">${esc(i.notes.split('\n')[0])}</span>`:''}<span class="kind">${i.kind==='checkin'?'check-in':'event'}</span></div>`;
+      }
+    });
+    h+='</div></div>';
+  });
+  h+=`<div class="mfoot"><button class="btn primary" data-madd="1">+ Add to ${MON[m]} ${y}</button><span class="dimtext">Click an item to open it. Click a goal's dots to tick weeks.</span></div>`;
+  const box=$('#monthcard');box.innerHTML=h;$('#mcount').textContent=total?total+' item'+(total>1?'s':''):'';
+  box.querySelectorAll('[data-mnav]').forEach(b=>b.onclick=()=>{const d=new Date(y,m+(+b.dataset.mnav),1);monthOpen={y:d.getFullYear(),m:d.getMonth(),ringHint};renderMonth();});
+  box.querySelector('[data-mclose]').onclick=closeMonth;
+  box.querySelectorAll('.wk').forEach(d=>d.onclick=e=>{e.stopPropagation();const g=byId(d.dataset.goal);const w=+d.dataset.week;g.done=g.done||[];const k=g.done.indexOf(w);if(k<0)g.done.push(w);else g.done.splice(k,1);save();renderMonth();if(S.settings.mode!=='seasons')renderWheel();});
+  box.querySelectorAll('[data-open]').forEach(d=>d.onclick=()=>{closeMonth();panel={mode:'item',id:d.dataset.open};renderRight();});
+  box.querySelector('[data-madd]').onclick=()=>{closeMonth();panel={mode:'new',month:m,year:y,ringId:ringHint,label:MON[m]+' '+y,hint:'Dates default to the month. Change them in the form.'};renderRight();};
+}
+
+/* ---------- goal wheel ---------- */
+function openGoal(id){goalOpen=id;$('#overlay').classList.add('show');renderGoal();}
+function closeGoal(){goalOpen=null;$('#overlay').classList.remove('show');render();}
+$('#overlay').addEventListener('click',e=>{if(e.target.id==='overlay')closeGoal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(goalOpen)closeGoal();else if(monthOpen)closeMonth();else if(!['edit','branch','ring'].includes(panel.mode))act('back');}});
+function renderGoal(){
+  const g=byId(goalOpen);if(!g){closeGoal();return;}const r=ringById(g.ringId);
+  const svg=$('#goalsvg');svg.innerHTML='';const cx=300,cy=300;
+  const P=(rad,a)=>{a=(a-90)*Math.PI/180;return [cx+rad*Math.cos(a),cy+rad*Math.sin(a)];};
+  const seg=(r0,r1,a0,a1)=>{const [x0,y0]=P(r1,a0),[x1,y1]=P(r1,a1),[x2,y2]=P(r0,a1),[x3,y3]=P(r0,a0);const L=(a1-a0)>180?1:0;return `M${x0},${y0}A${r1},${r1},0,${L},1,${x1},${y1}L${x2},${y2}A${r0},${r0},0,${L},0,${x3},${y3}Z`;};
+  el('circle',{cx,cy,r:290,fill:'var(--disc)'},svg);
+  const n=goalWeeks(g),done=new Set(g.done||[]),cw=currentWeek(g),fill=shade(r.hue,g.shade);
+  const step=360/n,gap=Math.min(1.2,step*.08);
+  for(let w=0;w<n;w++){
+    const a0=w*step+gap,a1=(w+1)*step-gap;const lit=done.has(w);const [ws,we]=weekDates(g,w);const past=W.live&&we<W.t;
+    el('path',{d:seg(170,268,a0,a1),fill:lit?fill:r.hue,'fill-opacity':lit?1:.12,stroke:w===cw?'#f3e9d6':r.hue,'stroke-opacity':w===cw?.9:.45,'stroke-width':w===cw?2:.8,class:'gseg'+(past&&!lit?' past':''),'data-week':w},svg);
+    if(n<=60){const [lx,ly]=P(285,(a0+a1)/2);txt(el('text',{x:lx,y:ly+4,class:'gw'},svg),n<=26?fmt(ws):String(w+1));}
+  }
+  const k=done.size,pct=Math.round(100*k/n);
+  let streak=0;const last=cw>=0?cw:(W.t>pD(g.end)?n-1:-1);for(let w=last;w>=0;w--){if(done.has(w))streak++;else if(w!==cw)break;}
+  txt(el('text',{x:cx,y:cy-10,'text-anchor':'middle','font-size':'40','font-weight':'500',fill:'var(--text)'},svg),`${k} / ${n}`);
+  txt(el('text',{x:cx,y:cy+22,'text-anchor':'middle','font-size':'14',fill:'var(--muted)'},svg),`${pct}% of weeks`);
+  svg.querySelectorAll('.gseg').forEach(p=>p.onclick=()=>{const w=+p.dataset.week;g.done=g.done||[];const i=g.done.indexOf(w);if(i<0)g.done.push(w);else g.done.splice(i,1);save();renderGoal();});
+  $('#goalpanel').innerHTML=`<div class="dimtext"><span class="dot" style="background:${r.hue};vertical-align:middle"></span> ${esc(r.name)} &middot; goal</div><h3 style="font-size:22px">${esc(g.title)}</h3><div class="muted">${fmtY(pD(g.start))} to ${fmtY(pD(g.end))}</div><div style="display:flex;gap:28px;margin:18px 0"><div><div class="stat">${k}</div><div class="dimtext">weeks done</div></div><div><div class="stat">${streak}</div><div class="dimtext">streak</div></div><div><div class="stat">${cw>=0?cw+1:'-'}</div><div class="dimtext">this week</div></div></div><div class="notes">${g.notes?esc(g.notes):'<span class="dimtext">No notes.</span>'}</div><div class="dimtext">Click a segment to tick or untick that week. Esc to close.</div><div class="actions"><button class="btn" id="g-close">Close</button></div>`;
+  $('#g-close').onclick=closeGoal;
+}
+
+let lastPanel=panel;
+document.addEventListener('click',()=>{if(panel===lastPanel)return;lastPanel=panel;if(panel.mode==='rings'||innerWidth>900)return;const y=$('#right').getBoundingClientRect().top+scrollY-$('header').offsetHeight;scrollTo(0,y);});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>caches.match('index.html',{ignoreSearch:true})).then(r=>{offlineReady=!!r;renderHeader();}).catch(()=>{});}
+render();
+</script>
+</body>
+</html>
