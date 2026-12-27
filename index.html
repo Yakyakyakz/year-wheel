@@ -200,6 +200,7 @@ input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
 #dragprev{pointer-events:none;opacity:.55}
 #wheel.dragging{cursor:crosshair}
 .centre{font-size:13px;fill:var(--dim);text-anchor:middle;letter-spacing:.06em}
+#wheel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .gseg{cursor:pointer}
 .gseg:hover{filter:brightness(1.2)}
 .gw{font-size:11px;fill:var(--muted);text-anchor:middle;pointer-events:none}
@@ -722,7 +723,7 @@ function viewRings(){
   const tray=S.tray||[];
   h+=tray.length?trayRows(tray,true):'<div class="dimtext">Things you want to do but have not placed yet. Drag one onto the wheel to make it an event, or click it to place it as anything.</div>';
   h+=trayAdd('', '');
-  h+=`<div class="dimtext" style="margin-top:6px">${S.settings.mode==='seasons'?'Click a chip to open an item. Use + Add, or a plan chip, to add something.':'Click a band, line or goal to open it. Click a month to zoom in. Shift-click adds a deadline, drag adds a block, or use + Add.'}</div>`;
+  h+=`<div class="dimtext" style="margin-top:6px">${S.settings.mode==='seasons'?'Click a chip to open an item. Use + Add, or a plan chip, to add something.':'Tap a block or line to open it. Tap a month to zoom in. Hold, then drag to draw a block. Hold and let go to add a deadline. Hold the end of a block, then drag to change its dates.'}</div>`;
   return h;
 }
 function viewDone(){
@@ -859,7 +860,7 @@ function viewIdea(id){
 }
 function viewSettings(){
   const years=new Set();S.items.forEach(i=>{const [s,e]=itemRange(i);years.add(s.getFullYear());years.add(e.getFullYear());});
-  let h=backBtn()+'<h3>Settings</h3>';
+  let h=backBtn()+'<h3>Settings</h3><div class="dimtext">App version 2</div>';
   h+=`<label>Top of the wheel</label><select id="s-rot"><option value="jan" ${S.settings.rotation==='jan'?'selected':''}>January</option><option value="month" ${S.settings.rotation==='month'?'selected':''}>Current month</option></select>`;
   h+=`<label>Fade window (days behind today kept on the wheel)</label><input type="number" id="s-fade" value="${S.settings.fadeDays}" min="0" max="180">`;
   h+=`<label>View</label><select id="s-view"><option value="">Live, rolling year</option>${[...years].sort().map(y=>`<option value="${y}" ${S.settings.viewYear===y?'selected':''}>${y} (history)</option>`).join('')}</select>`;
@@ -1035,7 +1036,9 @@ function parseCsv(text){
 /* ---------- wheel interaction ---------- */
 const tip=$('#tip');
 const wheel=$('#wheel');
+let touching=false,lastTouch=0;
 wheel.addEventListener('mousemove',e=>{
+  if(e.isTrusted&&Date.now()-lastTouch<1500)return;
   const t=e.target;let h='';
   const id=t.dataset.id;const mo=t.dataset.month;const mk=t.dataset.mood;
   if(id){const i=byId(id);if(i){const r=ringById(i.ringId);const lv=(i.kind==='block'||i.kind==='goal')?levelOf(r,i):null;h=`<b>${esc(i.title)}</b><span class="dimtext">${esc(r.name)}${lv&&lv.name?' &middot; '+esc(lv.name):''} &middot; ${i.kind==='event'||i.kind==='checkin'?fmtY(pD(i.date)):fmtY(pD(i.start))+' to '+fmtY(pD(i.end))}</span>`;if(i.kind==='goal'){const w=t.dataset.week;h+=`<span class="dimtext">${goalDone(i)} of ${goalWeeks(i)} weeks${w!==undefined?` &middot; week ${+w+1}`:''}</span>`;}}}
@@ -1050,7 +1053,7 @@ function angleAt(x,y){return norm(Math.atan2(x-C,C-y)*180/Math.PI);}
 function dateAtAngle(a){const a0=norm(a-ROT);let y=W.ws.getFullYear();let d=new Date(y,0,1+Math.round(a0/360*diy(y)));y=slotYear(d.getMonth());d=new Date(y,0,1+Math.round(a0/360*diy(y)));return d;}
 function ringAt(x,y){const dist=Math.hypot(x-C,y-C);const rs=drawnRings(),lay=layoutRings(rs);return rs.find(r=>r.type!=='mood'&&dist>=lay[r.id].r0&&dist<=lay[r.id].r1)||null;}
 let suppressClick=false,drag=null,dragTray=null,resize=null,dragRing=null;
-function edgeAt(e){const t=e.target;if(!t.dataset||!t.dataset.id)return null;const i=byId(t.dataset.id);if(!i||i.kind!=='block')return null;const [x,y]=svgPoint(e);const a=angleAt(x,y);const d=(p,q)=>{let v=Math.abs(norm(p)-norm(q));return Math.min(v,360-v);};const aS=ang(pD(i.start)),aE=ang(addD(pD(i.end),1));if(d(a,aE)<=2.2)return {i,edge:'end'};if(d(a,aS)<=2.2)return {i,edge:'start'};return null;}
+function edgeAt(e){if(touching)return touchEdge(e);const t=e.target;if(!t.dataset||!t.dataset.id)return null;const i=byId(t.dataset.id);if(!i||i.kind!=='block')return null;const [x,y]=svgPoint(e);const a=angleAt(x,y);const d=(p,q)=>{let v=Math.abs(norm(p)-norm(q));return Math.min(v,360-v);};const aS=ang(pD(i.start)),aE=ang(addD(pD(i.end),1));if(d(a,aE)<=2.2)return {i,edge:'end'};if(d(a,aS)<=2.2)return {i,edge:'start'};return null;}
 function snapEdge(i,edge,date){const r=ringById(i.ringId);const sibs=ringItems(r).filter(x=>x.id!==i.id&&x.kind==='block'&&levelOf(r,x).id===levelOf(r,i).id);if(edge==='end'){for(const x of sibs){const xs=pD(x.start);const over=diffD(xs,date)+1;if(over>0&&over<=3&&xs>pD(i.start))return addD(xs,-1);}}else{for(const x of sibs){const xe=pD(x.end);const over=diffD(date,xe)+1;if(over>0&&over<=3&&xe<pD(i.end))return addD(xe,1);}}return date;}
 wheel.addEventListener('mousemove',e=>{if(drag||resize)return;const h=edgeAt(e);wheel.style.cursor=h?'ew-resize':'';});
 wheel.addEventListener('dragover',e=>{
@@ -1172,8 +1175,67 @@ function renderGoal(){
   $('#g-close').onclick=closeGoal;
 }
 
+// Touch input for the phone build. Added by build_phone.py.
 let lastPanel=panel;
-document.addEventListener('click',()=>{if(panel===lastPanel)return;lastPanel=panel;if(panel.mode==='rings'||innerWidth>900)return;const y=$('#right').getBoundingClientRect().top+scrollY-$('header').offsetHeight;scrollTo(0,y);});
+function goToPanel(){if(panel===lastPanel)return;lastPanel=panel;if(panel.mode==='rings'||innerWidth>900)return;const y=$('#right').getBoundingClientRect().top+scrollY-$('header').offsetHeight;scrollTo(0,y);}
+document.addEventListener('click',e=>{
+  const m=Date.now()-lastTouch<1500&&e.target.dataset?e.target.dataset.mood:null;
+  if(m&&m!=='none'){lastPanel=panel;e.target.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:e.clientX,clientY:e.clientY}));placeTip(e.clientX,e.clientY);return;}
+  goToPanel();
+});
+// nearest block start or end, within 6 degrees, in the band under the finger
+function touchEdge(e){
+  const [x,y]=svgPoint(e);const dist=Math.hypot(x-C,y-C);const r=ringAt(x,y);if(!r)return null;const a=angleAt(x,y);
+  const bands=levelBands(r,layoutRings(drawnRings())[r.id]);const band=bands.find(b=>dist>=b.r0-2&&dist<=b.r1+2);if(!band)return null;
+  const gap=(p,q)=>{const v=Math.abs(norm(p)-norm(q));return Math.min(v,360-v);};
+  const under=e.target&&e.target.dataset?e.target.dataset.id:null;let best=null;
+  ringItems(r).filter(i=>i.kind==='block'&&levelOf(r,i).id===band.lv.id&&pD(i.end)>=W.ws&&pD(i.start)<=W.we).forEach(i=>{
+    [['start',pD(i.start)],['end',addD(pD(i.end),1)]].forEach(([edge,d])=>{const g=gap(a,ang(d));if(g>6)return;const score=g+(under&&i.id!==under?6:0);if(!best||score<best.score)best={i,edge,score};});
+  });
+  return best?{i:best.i,edge:best.edge}:null;
+}
+function placeTip(x,y){tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,x-tip.offsetWidth/2))+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-46)+'px';}
+function touchTip(html,x,y){tip.innerHTML=html;tip.style.display='block';placeTip(x,y);}
+let hold=null;
+const fire=(target,type,x,y,extra)=>target.dispatchEvent(new MouseEvent(type,Object.assign({bubbles:true,cancelable:true,clientX:x,clientY:y,button:0},extra||{})));
+function touchStart(e){
+  lastTouch=Date.now();tip.style.display='none';
+  if(hold){endHold(true);return;}
+  if(e.touches.length!==1)return;
+  const p=e.touches[0],el0=e.target;hold={x:p.clientX,y:p.clientY,sx:p.clientX,sy:p.clientY,el:el0,on:false,moved:false};
+  // the wheel redraws while an edge is dragged, so listen on the touched piece itself
+  el0.addEventListener('touchmove',touchMove,{passive:false});el0.addEventListener('touchend',touchEnd,{passive:false});el0.addEventListener('touchcancel',touchCancel);
+  hold.timer=setTimeout(()=>{
+    if(!hold)return;const [vx,vy]=svgPoint({clientX:hold.x,clientY:hold.y});const dist=Math.hypot(vx-C,vy-C);if(dist<HOLE||dist>R)return;
+    hold.on=true;touching=true;fire(hold.el,'mousedown',hold.x,hold.y);
+    touchTip(resize?`<b>${esc(resize.i.title)}</b><span class="dimtext">drag to move the ${resize.edge}</span>`:`<b>${fmtY(dateAtAngle(angleAt(vx,vy)))}</b><span class="dimtext">drag for a block, let go for a deadline</span>`,hold.x,hold.y);
+  },350);
+}
+function touchMove(e){
+  if(!hold)return;const p=e.touches[0];lastTouch=Date.now();
+  if(!hold.on){if(Math.hypot(p.clientX-hold.sx,p.clientY-hold.sy)>10)endHold(true);return;}
+  if(e.cancelable)e.preventDefault();
+  if(hold.x===p.clientX&&hold.y===p.clientY)return;
+  hold.x=p.clientX;hold.y=p.clientY;
+  if(!hold.moved&&Math.hypot(hold.x-hold.sx,hold.y-hold.sy)<8)return;
+  hold.moved=true;fire(window,'mousemove',hold.x,hold.y);
+  if(resize)placeTip(hold.x,hold.y);
+  else if(drag&&drag.moved)touchTip(`<b>New block</b><span class="dimtext">${fmtY(dateAtAngle(drag.s))} to ${fmtY(dateAtAngle(drag.e))}</span>`,hold.x,hold.y);
+}
+function endHold(cancel){
+  const h=hold;hold=null;if(!h)return;clearTimeout(h.timer);
+  h.el.removeEventListener('touchmove',touchMove);h.el.removeEventListener('touchend',touchEnd);h.el.removeEventListener('touchcancel',touchCancel);
+  if(!h.on)return;tip.style.display='none';
+  if(cancel){if(resize){resize.i.start=resize.orig.start;resize.i.end=resize.orig.end;resize=null;renderWheel();}drag=null;const pv=document.getElementById('dragprev');if(pv)pv.remove();wheel.classList.remove('dragging');}
+  else if(h.moved){fire(window,'mouseup',h.x,h.y);goToPanel();}
+  else{resize=null;drag=null;suppressClick=false;fire(h.el.isConnected?h.el:wheel,'click',h.x,h.y,{shiftKey:true});}
+  touching=false;suppressClick=false;
+}
+function touchEnd(e){lastTouch=Date.now();if(!hold)return;if(hold.on&&e.cancelable)e.preventDefault();endHold(false);}
+function touchCancel(){endHold(true);}
+wheel.addEventListener('touchstart',touchStart,{passive:true});
+wheel.addEventListener('touchmove',touchMove,{passive:false});
+wheel.addEventListener('contextmenu',e=>{if(Date.now()-lastTouch<3000)e.preventDefault();});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>caches.match('index.html',{ignoreSearch:true})).then(r=>{offlineReady=!!r;renderHeader();}).catch(()=>{});}
 render();
